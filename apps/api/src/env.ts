@@ -1,0 +1,19 @@
+import { z } from 'zod'
+
+const EnvSchema = z.object({
+  API_SERVICE_PORT: z.coerce.number().int().positive().default(3200),
+
+  POSTGRES_HOST: z.string().default('127.0.0.1'),
+  POSTGRES_PORT: z.coerce.number().int().positive().default(5432),
+  POSTGRES_USER: z.string().default('postgres'),
+  POSTGRES_PASSWORD: z.string().default('postgres'),
+
+  REDIS_HOST: z.string().default('127.0.0.1'),
+  REDIS_PORT: z.coerce.number().int().positive().default(6379),
+})
+
+export type Env = z.infer<typeof EnvSchema>
+
+export function loadEnv(processEnv: NodeJS.ProcessEnv): Env {
+  return EnvSchema.parse(processEnv)
+}

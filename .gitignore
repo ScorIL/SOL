@@ -1,0 +1,23 @@
+.DS_Store
+.idea/
+
+# env files (contain secrets)
+.env
+.env.*
+
+# logs
+*.log
+
+# deps / build
+node_modules/
+dist/
+build/
+.turbo/
+.next/
+
+# expo
+.expo/
+
+# misc
+coverage/
+

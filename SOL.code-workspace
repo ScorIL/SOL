@@ -1,0 +1,7 @@
+{
+  "folders": [{ "path": "packages/shared" }, { "path": "apps/api" }],
+  "settings": {
+    "typescript.tsserver.maxTsServerMemory": 4096,
+    "typescript.preferences.importModuleSpecifier": "non-relative",
+  },
+}
