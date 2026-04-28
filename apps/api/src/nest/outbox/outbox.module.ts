@@ -16,4 +16,3 @@ import { OutboxProcessor } from './outbox.processor'
   exports: [OutboxPublisher],
 })
 export class OutboxModule {}
-

@@ -10,4 +10,3 @@ export type OutboxRow = Readonly<{
   published_at: string | null
   last_error: string | null
 }>
-

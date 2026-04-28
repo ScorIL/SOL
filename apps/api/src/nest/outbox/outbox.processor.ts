@@ -58,4 +58,3 @@ export class OutboxProcessor extends WorkerHost {
     throw new Error(`Unhandled outbox event type: ${type}`)
   }
 }
-

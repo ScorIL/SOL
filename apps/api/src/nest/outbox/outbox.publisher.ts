@@ -24,4 +24,3 @@ export class OutboxPublisher implements OnModuleInit {
     )
   }
 }
-

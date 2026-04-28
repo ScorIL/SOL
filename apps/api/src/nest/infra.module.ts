@@ -17,4 +17,3 @@ import { PG_POOL } from './tokens'
   exports: [PG_POOL],
 })
 export class InfraModule {}
-

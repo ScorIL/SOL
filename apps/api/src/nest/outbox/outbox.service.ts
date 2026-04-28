@@ -51,7 +51,9 @@ export class OutboxService {
 
   async markFailed(client: PoolClient, id: string, err: unknown) {
     const msg = err instanceof Error ? err.message : String(err)
-    await client.query(`UPDATE event_outbox SET status='failed', last_error=$2 WHERE id=$1`, [id, msg])
+    await client.query(`UPDATE event_outbox SET status='failed', last_error=$2 WHERE id=$1`, [
+      id,
+      msg,
+    ])
   }
 }
-
