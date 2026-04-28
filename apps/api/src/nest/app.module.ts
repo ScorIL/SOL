@@ -3,11 +3,11 @@ import { ConfigModule } from '@nestjs/config'
 import { BullModule } from '@nestjs/bullmq'
 import { HealthController } from './health.controller'
 import { DebugController } from './debug.controller'
-import { RealtimeGateway } from './realtime.gateway'
 import { loadEnv } from '../env'
 import { OutboxModule } from './outbox/outbox.module'
 import { InfraModule } from './infra.module'
 import { LedgerModule } from './ledger/ledger.module'
+import { RealtimeModule } from './realtime/realtime.module'
 
 @Module({
   imports: [
@@ -20,9 +20,10 @@ import { LedgerModule } from './ledger/ledger.module'
     }),
     InfraModule,
     LedgerModule,
+    RealtimeModule,
     OutboxModule,
   ],
   controllers: [HealthController, DebugController],
-  providers: [RealtimeGateway],
+  providers: [],
 })
 export class AppModule {}

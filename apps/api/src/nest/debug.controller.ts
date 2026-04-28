@@ -1,15 +1,11 @@
-import { Body, Controller, Get, Post } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Post } from '@nestjs/common'
 import { money, SupportedLocales, assertIanaTimezone } from '@sol/shared'
-import { RealtimeGateway } from './realtime.gateway'
 import { LedgerService } from '../ledger/ledger.service'
 import { z } from 'zod'
 
 @Controller('/debug')
 export class DebugController {
-  constructor(
-    private readonly realtime: RealtimeGateway,
-    private readonly ledger: LedgerService,
-  ) {}
+  constructor(@Inject(LedgerService) private readonly ledger: LedgerService) {}
 
   @Get('/shared')
   shared() {
@@ -18,13 +14,6 @@ export class DebugController {
       locales: SupportedLocales,
       sampleMoney: money(19900, 'RUB'),
     }
-  }
-
-  @Post('/signal')
-  signal() {
-    this.realtime.emitSignalToUser('demo', { type: 'wallet_changed' })
-    this.realtime.emitOrderSessionSnapshot('os_demo', { status: 'CONFIRMED' })
-    return { ok: true }
   }
 
   @Post('/credit')

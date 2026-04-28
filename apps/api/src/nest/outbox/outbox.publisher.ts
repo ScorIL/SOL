@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq'
-import { Injectable, OnModuleInit } from '@nestjs/common'
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 
 /**
@@ -7,20 +7,30 @@ import type { Queue } from 'bullmq'
  * This keeps the outbox delivery moving even if no HTTP request triggers it.
  */
 @Injectable()
-export class OutboxPublisher implements OnModuleInit {
+export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
   constructor(@InjectQueue('outbox') private readonly queue: Queue) {}
 
+  private timer: NodeJS.Timeout | undefined
+
   async onModuleInit() {
-    // Dedup by jobId so we don't register repeats on hot reload / multiple instances.
-    await this.queue.add(
-      'scan',
-      {},
-      {
-        jobId: 'outbox:scan:repeat',
-        repeat: { every: 1000 },
-        removeOnComplete: true,
-        removeOnFail: 100,
-      },
-    )
+    // eslint-disable-next-line no-console
+    // (keep visible in demo runs)
+    console.log('[outbox] publisher started')
+    // BullMQ repeatable jobs typically rely on additional scheduler components.
+    // For MVP we enqueue scan jobs on an interval.
+    this.timer = setInterval(() => {
+      void this.queue.add(
+        'scan',
+        {},
+        {
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      )
+    }, 1000)
+  }
+
+  async onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer)
   }
 }

@@ -1,5 +1,6 @@
 .DS_Store
 .idea/
+.history/
 
 # env files (contain secrets)
 .env
