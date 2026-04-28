@@ -7,5 +7,6 @@ export function createPgPool(env: Env) {
     port: env.POSTGRES_PORT,
     user: env.POSTGRES_USER,
     password: env.POSTGRES_PASSWORD,
+    database: env.POSTGRES_DB,
   })
 }
