@@ -1,0 +1,27 @@
+# AuthZ (`apps/api/src/nest/authz`)
+
+## Purpose
+
+Single authorization boundary for the backend.
+
+All permission checks must go through `AuthorizationService` so we can:
+
+- start with Postgres-backed ACL for MVP
+- migrate to OpenFGA later without rewriting controllers/gateways
+
+## What belongs here
+
+- Policy checks like `canJoinRoom`, `canReadOrder`, `canManageVenue`
+- Implementations:
+  - `PostgresAuthorizationService` (MVP)
+  - future: `OpenFgaAuthorizationService`
+
+## What does NOT belong here
+
+- Authentication (BetterAuth / JWT verification)
+- Business logic for ledger/offers/orders
+
+## Rules
+
+- Prefer checks based on **stable identifiers** (`userId`, `venueId`, `orderSessionId`)
+- Do not leak data via WS: keep WS mostly **signal→pull** and enforce ACL on HTTP reads.

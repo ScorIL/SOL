@@ -11,6 +11,9 @@ const EnvSchema = z.object({
 
   REDIS_HOST: z.string().default('127.0.0.1'),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
+
+  // Development-only: allow websocket join auth via socket.handshake.auth
+  ALLOW_INSECURE_DEBUG_AUTH: z.coerce.boolean().default(false),
 })
 
 export type Env = z.infer<typeof EnvSchema>

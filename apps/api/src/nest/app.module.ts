@@ -8,6 +8,7 @@ import { OutboxModule } from './outbox/outbox.module'
 import { InfraModule } from './infra.module'
 import { LedgerModule } from './ledger/ledger.module'
 import { RealtimeModule } from './realtime/realtime.module'
+import { AuthzModule } from './authz/authz.module'
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { RealtimeModule } from './realtime/realtime.module'
     }),
     InfraModule,
     LedgerModule,
+    AuthzModule,
     RealtimeModule,
     OutboxModule,
   ],
