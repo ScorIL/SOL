@@ -4,6 +4,7 @@ import { loadEnv } from '../src/env'
 import { runMigrations } from '../src/migrations/migrator'
 import { LedgerService } from '../src/ledger/ledger.service'
 import path from 'node:path'
+import { Pool } from 'pg'
 
 const env = loadEnv({
   ...process.env,
@@ -17,6 +18,25 @@ describe('ledger + outbox (transactional)', () => {
   const ledger = new LedgerService(pool)
 
   beforeAll(async () => {
+    // Ensure test DB exists (so tests can run without manual docker-compose).
+    const admin = new Pool({
+      host: env.POSTGRES_HOST,
+      port: env.POSTGRES_PORT,
+      user: env.POSTGRES_USER,
+      password: env.POSTGRES_PASSWORD,
+      database: 'postgres',
+    })
+
+    const exists = await admin.query<{ exists: boolean }>(
+      `SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = $1) as exists`,
+      [env.POSTGRES_DB],
+    )
+    if (!exists.rows[0]?.exists) {
+      // Note: database identifiers can't be parametrized.
+      await admin.query(`CREATE DATABASE "${env.POSTGRES_DB}"`)
+    }
+    await admin.end()
+
     const migrationsDir = path.resolve(__dirname, '../migrations')
     await runMigrations(pool, migrationsDir)
   })
