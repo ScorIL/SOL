@@ -6,6 +6,8 @@ import { DebugController } from './debug.controller'
 import { RealtimeGateway } from './realtime.gateway'
 import { loadEnv } from '../env'
 import { OutboxModule } from './outbox/outbox.module'
+import { InfraModule } from './infra.module'
+import { LedgerModule } from './ledger/ledger.module'
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { OutboxModule } from './outbox/outbox.module'
         return { host: env.REDIS_HOST, port: env.REDIS_PORT }
       })(),
     }),
+    InfraModule,
+    LedgerModule,
     OutboxModule,
   ],
   controllers: [HealthController, DebugController],
