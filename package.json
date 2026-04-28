@@ -2,17 +2,17 @@
   "name": "synergy-of-links",
   "private": true,
   "version": "0.0.0",
-  "packageManager": "pnpm@10.14.0",
+  "packageManager": "yarn@4.9.1",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint",
+    "typecheck": "yarn workspaces foreach -Apt run typecheck",
+    "lint": "yarn workspaces foreach -Apt run lint",
     "format": "prettier -w .",
     "format:check": "prettier -c .",
-    "test": "pnpm -r test"
+    "test": "yarn workspaces foreach -Apt run test"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
