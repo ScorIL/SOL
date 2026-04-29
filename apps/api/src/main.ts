@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 
 import { NestFactory } from '@nestjs/core'
+import express from 'express'
 import { AppModule } from './nest/app.module'
 import type { Env } from './env'
 import { loadEnv } from './env'
@@ -11,6 +12,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   })
+
+  // Capture raw request body for request-signature verification.
+  app.use(
+    express.json({
+      verify: (req, _res, buf) => {
+        ;(req as any).rawBody = buf
+      },
+    }),
+  )
 
   await app.listen(env.API_SERVICE_PORT, '0.0.0.0')
 }

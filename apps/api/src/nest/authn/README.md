@@ -14,6 +14,16 @@ Authentication context extraction for HTTP/WS entrypoints.
 - `JwtAuthGuard` for HTTP reads `Authorization: Bearer <token>` and sets `req.auth`
 - Websocket middleware reads bearer token (header) or `handshake.auth.token` and sets `socket.data.auth`
 
+## Current scope (Request Signature / Caller ID)
+
+Used for server-to-server requests (CMS → API) to identify the **caller** separately from the end-user (JWT).
+
+- `SignatureAuthGuard` validates:
+  - `x-sol-caller-id`, `x-sol-key-id`, `x-sol-ts`, `x-sol-nonce`, `x-sol-body-sha256`, `x-sol-sig`
+  - canonical string HMAC-SHA256 (base64url)
+  - anti-replay nonce via Redis
+- On success sets `req.caller`
+
 ## Out of scope
 
 - Real user authentication providers (BetterAuth/JWT issuance/refresh)

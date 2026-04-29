@@ -17,6 +17,11 @@ const EnvSchema = z.object({
   JWT_ISSUER: z.string().optional(),
   JWT_AUDIENCE: z.string().optional(),
 
+  // Request signature auth (caller identity, server-to-server).
+  // Format: comma-separated list: "kid1:base64urlsecret,kid2:base64urlsecret"
+  SIGNATURE_KEYS: z.string().optional(),
+  SIGNATURE_MAX_SKEW_SECONDS: z.coerce.number().int().positive().default(60),
+
   // Development-only: allow websocket join auth via socket.handshake.auth
   ALLOW_INSECURE_DEBUG_AUTH: z.coerce.boolean().default(false),
 })

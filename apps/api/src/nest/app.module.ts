@@ -15,6 +15,10 @@ import { DebugAuthGuard } from './authn/debug-auth.guard'
 import { JwtAuthGuard } from './authn/jwt-http.guard'
 import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.guards'
 import { MeController } from './me.controller'
+import { InternalController } from './internal.controller'
+import { SignatureAuthGuard } from './authn/signature/signature.guard'
+import { APP_INTERCEPTOR } from '@nestjs/core'
+import { RequestContextInterceptor } from './request-context.interceptor'
 
 @Module({
   imports: [
@@ -37,7 +41,15 @@ import { MeController } from './me.controller'
     VenueController,
     OrderSessionController,
     MeController,
+    InternalController,
   ],
-  providers: [DebugAuthGuard, JwtAuthGuard, VenueAccessGuard, OrderSessionAccessGuard],
+  providers: [
+    DebugAuthGuard,
+    JwtAuthGuard,
+    SignatureAuthGuard,
+    VenueAccessGuard,
+    OrderSessionAccessGuard,
+    { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
+  ],
 })
 export class AppModule {}
