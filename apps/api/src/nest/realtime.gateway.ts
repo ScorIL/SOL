@@ -9,7 +9,8 @@ import { Inject } from '@nestjs/common'
 import type { Server, Socket } from 'socket.io'
 import { AuthorizationService } from './authz/authorization.service'
 import { parseRoom } from './authz/authz.types'
-import type { SocketWithAuth } from './authn/debug-ws-auth'
+import type { SocketWithAuth } from './authn/jwt-ws-auth'
+import { installJwtWsAuth } from './authn/jwt-ws-auth'
 import { installDebugWsAuth } from './authn/debug-ws-auth'
 import { loadEnv } from '../env'
 
@@ -50,6 +51,7 @@ export class RealtimeGateway {
   constructor(@Inject(AuthorizationService) private readonly authz: AuthorizationService) {}
 
   afterInit(server: Server) {
+    installJwtWsAuth(server)
     if (this.env.ALLOW_INSECURE_DEBUG_AUTH) {
       installDebugWsAuth(server)
     }

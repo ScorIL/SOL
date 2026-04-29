@@ -12,6 +12,11 @@ const EnvSchema = z.object({
   REDIS_HOST: z.string().default('127.0.0.1'),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
 
+  // JWT auth (real AuthN). For MVP we support HS256 via JWT_SECRET.
+  JWT_SECRET: z.string().min(16).optional(),
+  JWT_ISSUER: z.string().optional(),
+  JWT_AUDIENCE: z.string().optional(),
+
   // Development-only: allow websocket join auth via socket.handshake.auth
   ALLOW_INSECURE_DEBUG_AUTH: z.coerce.boolean().default(false),
 })

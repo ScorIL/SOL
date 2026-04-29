@@ -9,6 +9,11 @@ Authentication context extraction for HTTP/WS entrypoints.
 - `DebugAuthGuard` reads debug headers and sets `req.auth`
 - Enabled only when `ALLOW_INSECURE_DEBUG_AUTH=true`
 
+## Current scope (JWT)
+
+- `JwtAuthGuard` for HTTP reads `Authorization: Bearer <token>` and sets `req.auth`
+- Websocket middleware reads bearer token (header) or `handshake.auth.token` and sets `socket.data.auth`
+
 ## Out of scope
 
 - Real user authentication providers (BetterAuth/JWT issuance/refresh)

@@ -12,6 +12,7 @@ import { AuthzModule } from './authz/authz.module'
 import { VenueController } from './venue/venue.controller'
 import { OrderSessionController } from './order-session/order-session.controller'
 import { DebugAuthGuard } from './authn/debug-auth.guard'
+import { JwtAuthGuard } from './authn/jwt-http.guard'
 import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.guards'
 
 @Module({
@@ -30,6 +31,6 @@ import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.gu
     OutboxModule,
   ],
   controllers: [HealthController, DebugController, VenueController, OrderSessionController],
-  providers: [DebugAuthGuard, VenueAccessGuard, OrderSessionAccessGuard],
+  providers: [DebugAuthGuard, JwtAuthGuard, VenueAccessGuard, OrderSessionAccessGuard],
 })
 export class AppModule {}

@@ -2,11 +2,11 @@ import { Controller, Get, Param, UseGuards } from '@nestjs/common'
 import type { Pool } from 'pg'
 import { Inject } from '@nestjs/common'
 import { PG_POOL } from '../tokens'
-import { DebugAuthGuard } from '../authn/debug-auth.guard'
+import { JwtAuthGuard } from '../authn/jwt-http.guard'
 import { OrderSessionAccessGuard } from '../authz/authz-http.guards'
 
 @Controller('/order-sessions')
-@UseGuards(DebugAuthGuard)
+@UseGuards(JwtAuthGuard)
 export class OrderSessionController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
