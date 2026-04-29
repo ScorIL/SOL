@@ -19,6 +19,8 @@ async function main() {
   process.env.POSTGRES_PORT = process.env.POSTGRES_PORT ?? '5332'
   process.env.POSTGRES_DB = process.env.POSTGRES_DB ?? 'sol_test'
   process.env.REDIS_PORT = process.env.REDIS_PORT ?? '6379'
+  // Enable debug auth for the demo flow (never do this in production).
+  process.env.ALLOW_INSECURE_DEBUG_AUTH = 'true'
   // dotenvx may inject API_SERVICE_PORT=3200 from .env.shared; force a demo port by default.
   const demoApiPort = process.env.DEMO_API_PORT ?? '3201'
   process.env.API_SERVICE_PORT = demoApiPort
@@ -90,6 +92,10 @@ async function main() {
   // Connect to realtime namespace and join the user room.
   process.stdout.write('demo: connecting socket.io client\n')
   const socket = io(`${baseUrl}/realtime`, {
+    extraHeaders: {
+      'x-debug-user-id': userId,
+      'x-debug-role': 'customer',
+    },
     transports: ['websocket'],
   })
 

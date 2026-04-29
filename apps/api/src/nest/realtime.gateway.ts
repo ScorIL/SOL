@@ -7,10 +7,11 @@ import {
 } from '@nestjs/websockets'
 import { Inject } from '@nestjs/common'
 import type { Server, Socket } from 'socket.io'
-import { z } from 'zod'
-import { loadEnv } from '../env'
 import { AuthorizationService } from './authz/authorization.service'
 import { parseRoom } from './authz/authz.types'
+import type { SocketWithAuth } from './authn/debug-ws-auth'
+import { installDebugWsAuth } from './authn/debug-ws-auth'
+import { loadEnv } from '../env'
 
 export type WsSignal = Readonly<{
   kind: 'signal'
@@ -48,6 +49,12 @@ export class RealtimeGateway {
 
   constructor(@Inject(AuthorizationService) private readonly authz: AuthorizationService) {}
 
+  afterInit(server: Server) {
+    if (this.env.ALLOW_INSECURE_DEBUG_AUTH) {
+      installDebugWsAuth(server)
+    }
+  }
+
   @SubscribeMessage('join')
   async join(@ConnectedSocket() socket: Socket, @MessageBody() body: JoinRoomBody) {
     const room = body?.room?.trim()
@@ -56,14 +63,8 @@ export class RealtimeGateway {
     const parsed = parseRoom(room)
     if (!parsed) return { ok: false }
 
-    // MVP: debug auth only. In production this must be replaced by BetterAuth / JWT verification.
-    if (!this.env.ALLOW_INSECURE_DEBUG_AUTH) return { ok: false }
-
-    const authSchema = z.object({
-      userId: z.string().uuid(),
-      role: z.enum(['customer', 'venue_owner', 'venue_staff', 'moderator']),
-    })
-    const auth = authSchema.parse(socket.handshake.auth ?? {})
+    const auth = (socket as SocketWithAuth).data.auth
+    if (!auth) return { ok: false }
 
     const ok = await this.authz.canJoinRoom(auth, parsed)
     if (!ok) return { ok: false }
