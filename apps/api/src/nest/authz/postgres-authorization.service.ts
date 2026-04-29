@@ -20,13 +20,13 @@ export class PostgresAuthorizationService extends AuthorizationService {
     }
 
     if (room.kind === 'order') {
-      return await this.canAccessOrder(auth, room.id)
+      return await this.canAccessOrderSession(auth, room.id)
     }
 
     return false
   }
 
-  private async canAccessVenue(auth: AuthContext, venueId: string): Promise<boolean> {
+  async canAccessVenue(auth: AuthContext, venueId: string): Promise<boolean> {
     if (auth.role === 'moderator') return false
 
     // owner can access own venue
@@ -53,7 +53,7 @@ export class PostgresAuthorizationService extends AuthorizationService {
     return Boolean(staffRes.rows[0]?.ok)
   }
 
-  private async canAccessOrder(auth: AuthContext, orderSessionId: string): Promise<boolean> {
+  async canAccessOrderSession(auth: AuthContext, orderSessionId: string): Promise<boolean> {
     // customer can access own order
     const customerRes = await this.pool.query<{ ok: boolean; venue_id: string | null }>(
       `

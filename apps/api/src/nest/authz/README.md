@@ -25,3 +25,10 @@ All permission checks must go through `AuthorizationService` so we can:
 
 - Prefer checks based on **stable identifiers** (`userId`, `venueId`, `orderSessionId`)
 - Do not leak data via WS: keep WS mostly **signal→pull** and enforce ACL on HTTP reads.
+
+## Debug auth (temporary)
+
+Until BetterAuth is integrated, HTTP + WS can use **debug-only auth** gated by `ALLOW_INSECURE_DEBUG_AUTH`.
+
+- HTTP: `x-debug-user-id` + `x-debug-role`
+- WS: `socket.handshake.auth = { userId, role }`
