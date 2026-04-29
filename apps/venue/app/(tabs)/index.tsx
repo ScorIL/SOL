@@ -6,6 +6,7 @@ import { apiGet } from '@/lib/api'
 
 export default function TabOneScreen() {
   const [health, setHealth] = useState<string>('—')
+  const [me, setMe] = useState<string>('—')
   const [error, setError] = useState<string | null>(null)
 
   async function load() {
@@ -13,6 +14,16 @@ export default function TabOneScreen() {
     try {
       const res = await apiGet<{ ok: boolean }>('/health')
       setHealth(JSON.stringify(res))
+    } catch (e: any) {
+      setError(String(e?.message ?? e))
+    }
+  }
+
+  async function loadMe() {
+    setError(null)
+    try {
+      const res = await apiGet<{ userId: string; role: string }>('/me')
+      setMe(JSON.stringify(res))
     } catch (e: any) {
       setError(String(e?.message ?? e))
     }
@@ -26,6 +37,10 @@ export default function TabOneScreen() {
         Load /health
       </Text>
       <Text>Response: {health}</Text>
+      <Text onPress={loadMe} style={styles.buttonSecondary}>
+        Load /me (JWT)
+      </Text>
+      <Text>Me: {me}</Text>
       {error ? <Text style={styles.error}>Error: {error}</Text> : null}
     </View>
   )
@@ -50,6 +65,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
     backgroundColor: '#2563eb',
+    color: 'white',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  buttonSecondary: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#0f172a',
     color: 'white',
     borderRadius: 8,
     overflow: 'hidden',
