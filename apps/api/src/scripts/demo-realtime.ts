@@ -6,6 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { NestFactory } from '@nestjs/core'
 import { io } from 'socket.io-client'
+import { SignJWT } from 'jose'
+import { TextEncoder } from 'node:util'
 
 import { createPgPool } from '../db'
 import { loadEnv } from '../env'
@@ -76,6 +78,19 @@ async function main() {
   )
   const userId = userRes.rows[0]!.id
 
+  if (!env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is required for the demo (to call JWT-protected endpoints)')
+  }
+  const jwtSecret = new TextEncoder().encode(env.JWT_SECRET)
+  const token = await new SignJWT({ role: 'customer' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .setIssuer(env.JWT_ISSUER ?? 'sol')
+    .setAudience(env.JWT_AUDIENCE ?? 'sol')
+    .sign(jwtSecret)
+
   process.stdout.write(`demo: creating api app\n`)
   let app
   try {
@@ -92,10 +107,7 @@ async function main() {
   // Connect to realtime namespace and join the user room.
   process.stdout.write('demo: connecting socket.io client\n')
   const socket = io(`${baseUrl}/realtime`, {
-    extraHeaders: {
-      'x-debug-user-id': userId,
-      'x-debug-role': 'customer',
-    },
+    auth: { token },
     transports: ['websocket'],
   })
 
@@ -125,7 +137,7 @@ async function main() {
   // Trigger ledger + outbox write via HTTP
   const res = await fetch(`${baseUrl}/debug/credit`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify({
       userId,
       currency: 'RUB',

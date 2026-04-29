@@ -14,6 +14,7 @@ import { OrderSessionController } from './order-session/order-session.controller
 import { DebugAuthGuard } from './authn/debug-auth.guard'
 import { JwtAuthGuard } from './authn/jwt-http.guard'
 import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.guards'
+import { MeController } from './me.controller'
 
 @Module({
   imports: [
@@ -30,7 +31,13 @@ import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.gu
     RealtimeModule,
     OutboxModule,
   ],
-  controllers: [HealthController, DebugController, VenueController, OrderSessionController],
+  controllers: [
+    HealthController,
+    DebugController,
+    VenueController,
+    OrderSessionController,
+    MeController,
+  ],
   providers: [DebugAuthGuard, JwtAuthGuard, VenueAccessGuard, OrderSessionAccessGuard],
 })
 export class AppModule {}

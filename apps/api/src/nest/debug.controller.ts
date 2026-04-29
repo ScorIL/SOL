@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Inject, Post } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common'
 import { money, SupportedLocales, assertIanaTimezone } from '@sol/shared'
 import { LedgerService } from '../ledger/ledger.service'
 import { z } from 'zod'
+import { JwtAuthGuard } from './authn/jwt-http.guard'
 
 @Controller('/debug')
 export class DebugController {
@@ -17,6 +18,7 @@ export class DebugController {
   }
 
   @Post('/credit')
+  @UseGuards(JwtAuthGuard)
   async credit(@Body() body: unknown) {
     const schema = z.object({
       userId: z.string().uuid(),
