@@ -1,4 +1,5 @@
 import type { Request } from 'express'
+import crypto from 'node:crypto'
 import type { AuthContext } from './authz/authz.types'
 import type { SignatureCaller } from './authn/signature/signature.types'
 
@@ -15,11 +16,8 @@ export type RequestContext = Readonly<{
 }>
 
 export function buildRequestContext(req: Request): RequestContext {
-  const traceId =
-    (req.header('x-request-id')?.trim() ||
-      req.header('x-trace-id')?.trim() ||
-      cryptoRandomId()) ??
-    cryptoRandomId()
+  const incoming = (req.header('x-request-id') ?? req.header('x-trace-id') ?? '').trim()
+  const traceId = safeTraceId(incoming) ?? crypto.randomUUID()
 
   const originRaw = (req.header('x-sol-origin') ?? '').trim().toLowerCase()
   const origin: RequestOrigin =
@@ -38,9 +36,11 @@ export function buildRequestContext(req: Request): RequestContext {
   }
 }
 
-function cryptoRandomId(): string {
-  // Avoid pulling in uuid package for now; this is good enough for tracing/log correlation.
-  return Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2)
+function safeTraceId(v: string): string | null {
+  if (!v) return null
+  if (v.length > 128) return null
+  if (!/^[A-Za-z0-9._:-]+$/.test(v)) return null
+  return v
 }
 
 declare module 'express-serve-static-core' {

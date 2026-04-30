@@ -8,8 +8,8 @@ export class InternalController {
   @UseGuards(SignatureAuthGuard)
   async whoami(@Req() req: Request) {
     return {
-      traceId: (req as any).ctx?.traceId ?? null,
-      caller: (req as any).caller ?? null,
+      traceId: req.ctx?.traceId ?? null,
+      caller: req.caller ?? null,
     }
   }
 }
