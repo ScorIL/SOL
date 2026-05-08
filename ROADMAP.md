@@ -24,7 +24,7 @@ This file is a **living roadmap** for Synergy Of Links (SOL). We’ll keep it up
 - BullMQ worker processes outbox and emits realtime signals
 - One-shot docker demo script that validates end-to-end flow
 
-## Phase 2 — Authorization & ACL (next)
+## Phase 2 — Authorization & ACL (in progress)
 
 Goal: add **one authorization boundary** that supports future OpenFGA migration.
 
@@ -38,6 +38,13 @@ Goal: add **one authorization boundary** that supports future OpenFGA migration.
 - Add tables needed for this:
   - `venue_staff_assignment` (or `staff_session` with venue binding + shift TTL)
 - Add feature flag: `AUTHZ_BACKEND=postgres|openfga` (default postgres)
+
+### Feature toggles & deployment scope (foundations)
+
+- **`SOL_DEPLOYMENT_TIER`**: which environment the API instance runs as (`production|staging|qa|development`).
+- **`FEATURE_FLAGS`**: env defaults (comma list, `k=v`, or JSON object).
+- Postgres `feature_flag` table: runtime overrides (**DB wins** on key clash); cache ~5s in `FeatureFlagsService`.
+- Entity columns `deployment_tier` on `app_user`, `venue`, `order_session` for dev/QA fixtures; reads must filter via `visibleDeploymentTiers()` (`@sol/shared`).
 
 ## Phase 3 — Core business flows (MVP)
 

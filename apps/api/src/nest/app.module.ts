@@ -19,6 +19,7 @@ import { InternalController } from './internal.controller'
 import { SignatureAuthGuard } from './authn/signature/signature.guard'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { RequestContextInterceptor } from './request-context.interceptor'
+import { FeatureFlagsModule } from './features/feature-flags.module'
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { RequestContextInterceptor } from './request-context.interceptor'
     AuthzModule,
     RealtimeModule,
     OutboxModule,
+    FeatureFlagsModule,
   ],
   controllers: [
     HealthController,

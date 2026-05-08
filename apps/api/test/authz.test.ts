@@ -24,7 +24,7 @@ describe('authz (postgres) room ACL', () => {
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE venue_staff_assignment, order_session, venue, app_user RESTART IDENTITY CASCADE',
+      'TRUNCATE feature_flag, venue_staff_assignment, order_session, venue, app_user RESTART IDENTITY CASCADE',
     )
   })
 

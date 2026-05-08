@@ -22,6 +22,11 @@ const EnvSchema = z.object({
   SIGNATURE_KEYS: z.string().optional(),
   SIGNATURE_MAX_SKEW_SECONDS: z.coerce.number().int().positive().default(60),
 
+  SOL_DEPLOYMENT_TIER: z.enum(['production', 'staging', 'qa', 'development']).default('development'),
+
+  // Feature toggles: "flag_a,flag_b" or "flag_a=0,flag_b=1", or JSON {"flag_a":true}.
+  FEATURE_FLAGS: z.string().optional(),
+
   // Development-only: allow websocket join auth via socket.handshake.auth
   ALLOW_INSECURE_DEBUG_AUTH: z.coerce.boolean().default(false),
 })

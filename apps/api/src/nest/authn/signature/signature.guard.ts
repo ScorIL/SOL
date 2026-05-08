@@ -66,7 +66,7 @@ export class SignatureAuthGuard implements CanActivate {
     // anti-replay: ensure nonce unique (do not include ts to avoid replay-by-ts-variation)
     const nonceKey = `sig:${headers.keyId}:${headers.callerId}:${headers.nonce}`
     const ok = await withTimeout(
-      this.redis.set(nonceKey, '1', 'NX', 'EX', this.env.SIGNATURE_MAX_SKEW_SECONDS * 2),
+      this.redis.set(nonceKey, '1', 'EX', this.env.SIGNATURE_MAX_SKEW_SECONDS * 2, 'NX'),
       1200,
     ).catch(() => {
       throw new ServiceUnavailableException('Signature replay store unavailable')

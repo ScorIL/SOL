@@ -51,8 +51,14 @@ API_SERVICE_PORT=3200
 JWT_SECRET=dev_secret_change_me_please_32_chars
 JWT_ISSUER=sol
 JWT_AUDIENCE=sol
+
+# Deployment & flags (defaults are safe for local)
+SOL_DEPLOYMENT_TIER=development
+FEATURE_FLAGS=
 EOF
 ```
+
+`SOL_DEPLOYMENT_TIER` controls which **`deployment_tier` rows are visible** in queries when you filter with `visibleDeploymentTiers(...)` (`@sol/shared`). `FEATURE_FLAGS` can be comma flags (`alpha,beta`), pairs (`alpha=1,beta=0`), or JSON `{"alpha":true}`. Rows in Postgres `feature_flag` override env for the same key.
 
 ## 4) Run migrations
 
