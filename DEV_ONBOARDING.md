@@ -58,7 +58,9 @@ FEATURE_FLAGS=
 EOF
 ```
 
-`SOL_DEPLOYMENT_TIER` controls which **`deployment_tier` rows are visible** in queries when you filter with `visibleDeploymentTiers(...)` (`@sol/shared`). `FEATURE_FLAGS` can be comma flags (`alpha,beta`), pairs (`alpha=1,beta=0`), or JSON `{"alpha":true}`. Rows in Postgres `feature_flag` override env for the same key.
+`SOL_DEPLOYMENT_TIER` is **the API instance profile** (not a column on users): it controls which **row labels** in the DB the instance may return — hierarchy `production` ⊂ `staging` ⊂ `qa` ⊂ `development` (e.g. `qa` API sees rows tagged `production`, `staging`, or `qa`). Local dev defaults to `development` (widest). For a **QA client app**, point it at an API server that runs with `SOL_DEPLOYMENT_TIER=qa` if you need prod+staging+qa data on that instance.
+
+`FEATURE_FLAGS` can be comma flags (`alpha,beta`), pairs (`alpha=1,beta=0`), or JSON `{"alpha":true}`. Rows in Postgres `feature_flag` override env for the same key.
 
 ## 4) Run migrations
 

@@ -1,3 +1,4 @@
+/** Ordered row labels: each API `SOL_DEPLOYMENT_TIER` sees this prefix (e.g. `qa` sees prod+staging+qa). */
 export const DeploymentOrdered = ['production', 'staging', 'qa', 'development'] as const
 
 export type DeploymentTier = (typeof DeploymentOrdered)[number]

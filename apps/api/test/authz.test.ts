@@ -6,6 +6,7 @@ import { loadEnv } from '../src/env'
 import { runMigrations } from '../src/migrations/migrator'
 import { PostgresAuthorizationService } from '../src/nest/authz/postgres-authorization.service'
 import { parseRoom } from '../src/nest/authz/authz.types'
+import type { FeatureFlagsService } from '../src/nest/features/feature-flags.service'
 
 const env = loadEnv({
   ...process.env,
@@ -15,7 +16,10 @@ const env = loadEnv({
 
 describe('authz (postgres) room ACL', () => {
   const pool = createPgPool(env)
-  const authz = new PostgresAuthorizationService(pool)
+  const mockFlags = {
+    getDeploymentTier: () => 'development' as const,
+  } as Pick<FeatureFlagsService, 'getDeploymentTier'>
+  const authz = new PostgresAuthorizationService(pool, mockFlags as FeatureFlagsService)
 
   beforeAll(async () => {
     const migrationsDir = path.resolve(__dirname, '../migrations')
