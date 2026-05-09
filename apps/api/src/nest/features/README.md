@@ -29,6 +29,11 @@ WHERE data_scope = ANY($1::text[])
 -- bind: DataScopePolicyService.visibleRowScopes(auth) from the JWT context
 ```
 
+## Discovery list endpoints (`VenueController`)
+
+- `GET /venues?limit&offset` — venues visible under the JWT + cap.
+- `GET /venues/:venueId/offers?limit&offset&status` — joins `offer` × `venue`; both sides must satisfy `visibleRowScopes(auth)`. **`customer` always lists `published` only**. `draft` / `archived` require **`canAccessVenue`** (owner/staff assignment).
+
 ## Rules
 
 - Default `sol_ds` when claim absent: **`real`**.
