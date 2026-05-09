@@ -41,10 +41,10 @@ Goal: add **one authorization boundary** that supports future OpenFGA migration.
 
 ### Feature toggles & deployment scope (foundations)
 
-- **`SOL_DEPLOYMENT_TIER`**: which environment the API instance runs as (`production|staging|qa|development`).
+- **`DATA_SCOPE_CAP`** (optional): server ceiling on which `data_scope` row labels may be returned (defense in depth).
 - **`FEATURE_FLAGS`**: env defaults (comma list, `k=v`, or JSON object).
 - Postgres `feature_flag` table: runtime overrides (**DB wins** on key clash); cache ~5s in `FeatureFlagsService`.
-- Column `deployment_tier` on rows = **data label** (which slice of the dataset). Which labels an **API instance** returns is `SOL_DEPLOYMENT_TIER` (hierarchy: production-only → +staging → +qa → +development). QA client apps target an API with `SOL_DEPLOYMENT_TIER=qa` to see prod+staging+qa venues/offers; prod traffic uses `production`.
+- Column **`data_scope`** on rows = **`real` | `qa` | `dev`**. Visibility for reads = intersection of **JWT `sol_ds`** (see `AuthContext.dataScope`) and optional **`DATA_SCOPE_CAP`**, via `visibleDataScopesForViewer` in `@sol/shared`. Same API host can serve different slices depending on token.
 
 ## Phase 3 — Core business flows (MVP)
 

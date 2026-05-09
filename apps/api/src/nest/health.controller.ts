@@ -1,15 +1,14 @@
 import { Controller, Get } from '@nestjs/common'
-import { FeatureFlagsService } from './features/feature-flags.service'
+import { loadEnv } from '../env'
 
 @Controller()
 export class HealthController {
-  constructor(private readonly featureFlags: FeatureFlagsService) {}
-
   @Get('/health')
   health() {
+    const env = loadEnv(process.env)
     return {
       ok: true,
-      deploymentTier: this.featureFlags.getDeploymentTier(),
+      dataScopeCap: env.DATA_SCOPE_CAP ?? null,
     }
   }
 }

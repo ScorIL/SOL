@@ -14,5 +14,9 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.ts'],
     testTimeout: 30_000,
+    // DB integration tests share one Postgres; avoid cross-file deadlocks.
+    sequence: { concurrent: false },
+    maxThreads: 1,
+    minThreads: 1,
   },
 })

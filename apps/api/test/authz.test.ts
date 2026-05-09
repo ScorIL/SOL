@@ -4,9 +4,9 @@ import path from 'node:path'
 import { createPgPool } from '../src/db'
 import { loadEnv } from '../src/env'
 import { runMigrations } from '../src/migrations/migrator'
+import { parseRoom, type AuthContext } from '../src/nest/authz/authz.types'
 import { PostgresAuthorizationService } from '../src/nest/authz/postgres-authorization.service'
-import { parseRoom } from '../src/nest/authz/authz.types'
-import type { FeatureFlagsService } from '../src/nest/features/feature-flags.service'
+import { DataScopePolicyService } from '../src/nest/features/data-scope-policy.service'
 
 const env = loadEnv({
   ...process.env,
@@ -14,12 +14,13 @@ const env = loadEnv({
   POSTGRES_DB: process.env.POSTGRES_DB ?? 'sol_test',
 })
 
+function authCtx(userId: string, role: AuthContext['role'], dataScope: AuthContext['dataScope'] = 'real'): AuthContext {
+  return { userId, role, dataScope }
+}
+
 describe('authz (postgres) room ACL', () => {
   const pool = createPgPool(env)
-  const mockFlags = {
-    getDeploymentTier: () => 'development' as const,
-  } as Pick<FeatureFlagsService, 'getDeploymentTier'>
-  const authz = new PostgresAuthorizationService(pool, mockFlags as FeatureFlagsService)
+  const authz = new PostgresAuthorizationService(pool, new DataScopePolicyService())
 
   beforeAll(async () => {
     const migrationsDir = path.resolve(__dirname, '../migrations')
@@ -47,8 +48,8 @@ describe('authz (postgres) room ACL', () => {
     const room1 = parseRoom(`user:${u1}`)!
     const room2 = parseRoom(`user:${u2}`)!
 
-    expect(await authz.canJoinRoom({ userId: u1, role: 'customer' }, room1)).toBe(true)
-    expect(await authz.canJoinRoom({ userId: u1, role: 'customer' }, room2)).toBe(false)
+    expect(await authz.canJoinRoom(authCtx(u1, 'customer'), room1)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(u1, 'customer'), room2)).toBe(false)
   })
 
   it('allows venue room for owner and active staff assignment', async () => {
@@ -78,8 +79,8 @@ describe('authz (postgres) room ACL', () => {
 
     const venueRoom = parseRoom(`venue:${venueId}`)!
 
-    expect(await authz.canJoinRoom({ userId: owner, role: 'venue_owner' }, venueRoom)).toBe(true)
-    expect(await authz.canJoinRoom({ userId: staff, role: 'venue_staff' }, venueRoom)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(owner, 'venue_owner'), venueRoom)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(staff, 'venue_staff'), venueRoom)).toBe(true)
   })
 
   it('allows order room for customer or venue owner/staff', async () => {
@@ -127,9 +128,9 @@ describe('authz (postgres) room ACL', () => {
 
     const orderRoom = parseRoom(`order:${orderSessionId}`)!
 
-    expect(await authz.canJoinRoom({ userId: customer, role: 'customer' }, orderRoom)).toBe(true)
-    expect(await authz.canJoinRoom({ userId: owner, role: 'venue_owner' }, orderRoom)).toBe(true)
-    expect(await authz.canJoinRoom({ userId: staff, role: 'venue_staff' }, orderRoom)).toBe(true)
-    expect(await authz.canJoinRoom({ userId: stranger, role: 'customer' }, orderRoom)).toBe(false)
+    expect(await authz.canJoinRoom(authCtx(customer, 'customer'), orderRoom)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(owner, 'venue_owner'), orderRoom)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(staff, 'venue_staff'), orderRoom)).toBe(true)
+    expect(await authz.canJoinRoom(authCtx(stranger, 'customer'), orderRoom)).toBe(false)
   })
 })

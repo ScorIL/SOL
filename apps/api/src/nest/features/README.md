@@ -1,35 +1,41 @@
-# Features & deployment scope (`apps/api/src/nest/features`)
+# Features & data scope (`apps/api/src/nest/features`)
 
 ## Purpose
 
 - **Feature flags**: merge `FEATURE_FLAGS` env defaults with optional Postgres `feature_flag` rows (DB wins on key collision).
-- **Data tier labels** on rows (`deployment_tier` on `venue`, `order_session`, `app_user`): which slice of the shared dataset this row belongs to. **Not** “where the binary is deployed”: the **API instance** selects rows via `SOL_DEPLOYMENT_TIER` using a fixed hierarchy.
+- **`data_scope` on rows** (`venue`, `order_session`, `app_user`): **`real` | `qa` | `dev`** — which *slice of the dataset* the row belongs to (e.g. public catalog vs QA-only venue in the same DB).
 
-## Hierarchy (instance × row label)
+## Who sees what (visibility)
 
-| API instance (`SOL_DEPLOYMENT_TIER`) | Row labels visible |
-|-------------------------------------|---------------------|
-| `production` | `production` |
-| `staging` | `production`, `staging` |
-| `qa` | `production`, `staging`, `qa` |
-| `development` | `production`, `staging`, `qa`, `development` |
+Visibility is **`visibleDataScopesForViewer(JWT.sol_ds)` ∩ optional `DATA_SCOPE_CAP`**, not «which server you called».
 
-**QA builds / QA API** (server env `SOL_DEPLOYMENT_TIER=qa`) therefore load **prod + staging + qa** venues and offers when queries use `deploymentDataTiersVisibleToApi()` / `visibleDeploymentTiers()`. Production clients use an API with `SOL_DEPLOYMENT_TIER=production` and never see `qa` / `staging` / `development` rows.
+| JWT claim `sol_ds` | Row labels readable |
+|-------------------|---------------------|
+| `real` (default if omitted) | `real` only |
+| `qa` | `real`, `qa` |
+| `dev` | `real`, `qa`, `dev` |
 
-## Rules
+Examples:
 
-- Default flag key is **off** unless set in env or DB.
-- Do not put secrets in `feature_flag.description`.
-- Every read path for domain data must filter by `visibleDeploymentTiers(SOL_DEPLOYMENT_TIER)` (from `@sol/shared`) or `deploymentDataTiersVisibleToApi()` in this package.
+- Retail customer token (default `sol_ds=real`) — only **real** venues/offers in discovery.
+- QA engineer token (`sol_ds=qa`) — **real** + **qa** rows (QA-owned venues stay `data_scope=qa`).
+
+Optional **`DATA_SCOPE_CAP`** on the server: hard ceiling (e.g. cap `qa` in prod cluster → never return `dev` rows even if JWT says `dev`).
 
 ## SQL pattern
 
 ```sql
-WHERE deployment_tier = ANY($1::text[])
--- bind: visibleDeploymentTiers(apiDeploymentTier) — same as deploymentDataTiersVisibleToApi(getDeploymentTier())
+WHERE data_scope = ANY($1::text[])
+-- bind: DataScopePolicyService.visibleRowScopes(auth) from the JWT context
 ```
+
+## Rules
+
+- Default `sol_ds` when claim absent: **`real`**.
+- Default flag key is **off** unless set in env or DB.
+- Do not put secrets in `feature_flag.description`.
 
 ## Out of scope
 
-- UI for flag management
-- Percentage rollouts / targeting
+- CMS UI for flags
+- Percentage rollouts

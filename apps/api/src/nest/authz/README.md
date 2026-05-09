@@ -30,5 +30,5 @@ All permission checks must go through `AuthorizationService` so we can:
 
 Until BetterAuth is integrated, HTTP + WS can use **debug-only auth** gated by `ALLOW_INSECURE_DEBUG_AUTH`.
 
-- HTTP: `x-debug-user-id` + `x-debug-role`
-- WS: `socket.handshake.auth = { userId, role }`
+- HTTP (when wired on an endpoint): `x-debug-user-id`, `x-debug-role`, optional `x-debug-data-scope`
+- WS: connection still requires JWT; when debug is enabled, optional `x-debug-*` headers may override the auth context after JWT succeeds

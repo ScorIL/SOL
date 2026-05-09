@@ -8,6 +8,6 @@ import { JwtAuthGuard } from './authn/jwt-http.guard'
 export class MeController {
   @Get('/me')
   me(@Req() req: Request) {
-    return { userId: req.auth?.userId, role: req.auth?.role }
+    return { userId: req.auth?.userId, role: req.auth?.role, dataScope: req.auth?.dataScope }
   }
 }

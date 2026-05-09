@@ -8,6 +8,7 @@ import type { AuthContext } from '../authz/authz.types'
 const AuthSchema = z.object({
   userId: z.string().uuid(),
   role: z.enum(['customer', 'venue_owner', 'venue_staff', 'moderator']),
+  dataScope: z.enum(['real', 'qa', 'dev']).optional(),
 })
 
 @Injectable()
@@ -22,13 +23,22 @@ export class DebugAuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>()
     const userId = req.header('x-debug-user-id') ?? ''
     const role = req.header('x-debug-role') ?? ''
+    const ds = (req.header('x-debug-data-scope') ?? '').trim() || undefined
 
-    const auth = AuthSchema.safeParse({ userId, role })
+    const auth = AuthSchema.safeParse({
+      userId,
+      role,
+      dataScope: ds === '' ? undefined : ds,
+    })
     if (!auth.success) {
       throw new UnauthorizedException('Missing/invalid debug auth headers')
     }
 
-    ;(req as any).auth = auth.data satisfies AuthContext
+    ;(req as any).auth = {
+      userId: auth.data.userId,
+      role: auth.data.role,
+      dataScope: auth.data.dataScope ?? 'real',
+    } satisfies AuthContext
     return true
   }
 }

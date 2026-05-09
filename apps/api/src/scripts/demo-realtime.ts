@@ -82,7 +82,7 @@ async function main() {
     throw new Error('JWT_SECRET is required for the demo (to call JWT-protected endpoints)')
   }
   const jwtSecret = new TextEncoder().encode(env.JWT_SECRET)
-  const token = await new SignJWT({ role: 'customer' })
+  const token = await new SignJWT({ role: 'customer', sol_ds: 'real' })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setIssuedAt()

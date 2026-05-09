@@ -17,13 +17,17 @@ async function main() {
 
   const userId = arg('userId')
   const role = arg('role') as UserRole | null
+  const dataScope = arg('dataScope') as 'real' | 'qa' | 'dev' | null
 
   if (!userId) throw new Error('Missing --userId <uuid>')
   if (!role) throw new Error('Missing --role <customer|venue_owner|venue_staff|moderator>')
 
   const secret = new TextEncoder().encode(env.JWT_SECRET)
 
-  const jwt = await new SignJWT({ role })
+  const payload: Record<string, unknown> = { role }
+  if (dataScope) payload.sol_ds = dataScope
+
+  const jwt = await new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setIssuedAt()

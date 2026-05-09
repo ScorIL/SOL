@@ -7,6 +7,7 @@ import type { AuthContext } from '../authz/authz.types'
 const ClaimsSchema = z.object({
   sub: z.string().uuid(),
   role: z.enum(['customer', 'venue_owner', 'venue_staff', 'moderator']),
+  sol_ds: z.enum(['real', 'qa', 'dev']).optional(),
 })
 
 export async function verifyJwtToAuthContext(token: string): Promise<AuthContext> {
@@ -23,7 +24,11 @@ export async function verifyJwtToAuthContext(token: string): Promise<AuthContext
   const { payload } = await jwtVerify(token, secret, options)
 
   const parsed = ClaimsSchema.parse(payload)
-  return { userId: parsed.sub, role: parsed.role }
+  return {
+    userId: parsed.sub,
+    role: parsed.role,
+    dataScope: parsed.sol_ds ?? 'real',
+  }
 }
 
 export function getBearerTokenFromAuthHeader(v: string | undefined | null): string | null {

@@ -111,12 +111,13 @@ Supported headers (when `DebugAuthGuard` is applied on an endpoint):
 
 ### WS debug headers (used by socket middleware)
 
-When debug WS auth is enabled, websocket connections can send:
+WS currently **always requires JWT** during the connection handshake. When debug WS auth is enabled, `x-debug-*` headers can be used to **override** the authenticated context after JWT succeeds:
 
 - `x-debug-user-id`
 - `x-debug-role`
+- `x-debug-data-scope` (optional)
 
-(Note: WS debug auth currently does not read `x-debug-data-scope`.)
+If `x-debug-data-scope` is omitted, it defaults to `real`.
 
 ## 7) Start the API
 

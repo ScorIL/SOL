@@ -13,6 +13,7 @@ Authentication context extraction for HTTP/WS entrypoints.
 
 - `JwtAuthGuard` for HTTP reads `Authorization: Bearer <token>` and sets `req.auth`
 - Websocket middleware reads bearer token (header) or `handshake.auth.token` and sets `socket.data.auth`
+- Optional claim **`sol_ds`**: `real` | `qa` | `dev` — how much non‑`real` data the principal may read (defaults to **`real`** if omitted). Drives `AuthContext.dataScope` and row visibility with `data_scope` columns.
 
 ## Current scope (Request Signature / Caller ID)
 

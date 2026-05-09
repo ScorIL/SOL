@@ -1,8 +1,12 @@
+import type { DataScope } from '@sol/shared'
+
 export type UserRole = 'customer' | 'venue_owner' | 'venue_staff' | 'moderator'
 
 export type AuthContext = Readonly<{
   userId: string
   role: UserRole
+  /** JWT claim `sol_ds`: how much non-production lab data this principal may see. Default real. */
+  dataScope: DataScope
 }>
 
 export type RoomKind = 'user' | 'venue' | 'order'

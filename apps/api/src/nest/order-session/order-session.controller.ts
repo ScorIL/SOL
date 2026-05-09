@@ -1,10 +1,10 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common'
+import { Controller, Get, Inject, Param, Req, UseGuards } from '@nestjs/common'
 import type { Pool } from 'pg'
-import { Inject } from '@nestjs/common'
-import { deploymentDataTiersVisibleToApi } from '../features/deployment-data-scope'
-import { FeatureFlagsService } from '../features/feature-flags.service'
+import type { Request } from 'express'
+import { DataScopePolicyService } from '../features/data-scope-policy.service'
 import { PG_POOL } from '../tokens'
 import { JwtAuthGuard } from '../authn/jwt-http.guard'
+import type { AuthContext } from '../authz/authz.types'
 import { OrderSessionAccessGuard } from '../authz/authz-http.guards'
 
 @Controller('/order-sessions')
@@ -12,17 +12,18 @@ import { OrderSessionAccessGuard } from '../authz/authz-http.guards'
 export class OrderSessionController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly featureFlags: FeatureFlagsService,
+    private readonly dataScopePolicy: DataScopePolicyService,
   ) {}
 
   @Get('/:orderSessionId')
   @UseGuards(OrderSessionAccessGuard)
-  async getOrderSession(@Param('orderSessionId') orderSessionId: string) {
-    const visible = deploymentDataTiersVisibleToApi(this.featureFlags.getDeploymentTier())
+  async getOrderSession(@Req() req: Request, @Param('orderSessionId') orderSessionId: string) {
+    const auth = req.auth as AuthContext
+    const visible = this.dataScopePolicy.visibleRowScopes(auth)
     const res = await this.pool.query(
-      `SELECT id, customer_user_id, venue_id, status, currency, created_at, updated_at, deployment_tier
+      `SELECT id, customer_user_id, venue_id, status, currency, created_at, updated_at, data_scope
        FROM order_session
-       WHERE id = $1 AND deployment_tier = ANY($2::text[])
+       WHERE id = $1 AND data_scope = ANY($2::text[])
        LIMIT 1`,
       [orderSessionId, visible],
     )
