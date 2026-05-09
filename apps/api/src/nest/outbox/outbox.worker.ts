@@ -44,10 +44,11 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   private async scanOnce() {
     const limit = 50
-    this.logger.log('outbox scan tick')
     await this.outbox.withTx(async (c) => {
       const rows = await this.outbox.claimPendingBatch(c, limit)
-      this.logger.log(`outbox claimed ${rows.length} rows`)
+      if (rows.length > 0) {
+        this.logger.log(`outbox claimed ${rows.length} row(s)`)
+      }
       for (const row of rows) {
         await this.processOne(c, row)
       }
