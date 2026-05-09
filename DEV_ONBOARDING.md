@@ -52,13 +52,13 @@ JWT_SECRET=dev_secret_change_me_please_32_chars
 JWT_ISSUER=sol
 JWT_AUDIENCE=sol
 
-# Deployment & flags (defaults are safe for local)
-SOL_DEPLOYMENT_TIER=development
+# Data scope ceiling (optional) & flags
+# DATA_SCOPE_CAP=qa
 FEATURE_FLAGS=
 EOF
 ```
 
-`SOL_DEPLOYMENT_TIER` is **the API instance profile** (not a column on users): it controls which **row labels** in the DB the instance may return — hierarchy `production` ⊂ `staging` ⊂ `qa` ⊂ `development` (e.g. `qa` API sees rows tagged `production`, `staging`, or `qa`). Local dev defaults to `development` (widest). For a **QA client app**, point it at an API server that runs with `SOL_DEPLOYMENT_TIER=qa` if you need prod+staging+qa data on that instance.
+**Visibility of venues/orders** is driven by **JWT claim `sol_ds`**: `real` (default), `qa`, or `dev` — mint with `yarn workspace @sol/api mint:jwt --dataScope qa ...`. Row columns: **`data_scope`** on `venue` / `order_session` / `app_user` with values `real` | `qa` | `dev`. Optional **`DATA_SCOPE_CAP`** caps what the server may return regardless of JWT (e.g. never `dev` on prod).
 
 `FEATURE_FLAGS` can be comma flags (`alpha,beta`), pairs (`alpha=1,beta=0`), or JSON `{"alpha":true}`. Rows in Postgres `feature_flag` override env for the same key.
 
@@ -91,6 +91,32 @@ yarn workspace @sol/api mint:jwt --userId <UUID_FROM_DB> --role customer
 ```
 
 Copy the printed token.
+
+## Debug auth headers (dev-only)
+
+We have debug auth implemented as guards/middleware, but **HTTP endpoints in this repo are currently JWT-only** (e.g. `/me` requires `Authorization: Bearer ...`).
+
+Still, for local development and future wiring:
+
+- **Enable flag**: debug auth is disabled by default and only works when `ALLOW_INSECURE_DEBUG_AUTH=1` (disable via unset or `0`).
+- **Never enable it in production.**
+
+### HTTP debug headers (guard exists, not wired to controllers yet)
+
+Supported headers (when `DebugAuthGuard` is applied on an endpoint):
+
+- `x-debug-user-id`: user UUID
+- `x-debug-role`: `customer` | `venue_owner` | `venue_staff` | `moderator`
+- `x-debug-data-scope`: `real` | `qa` | `dev` (maps to JWT claim `sol_ds`)
+
+### WS debug headers (used by socket middleware)
+
+When debug WS auth is enabled, websocket connections can send:
+
+- `x-debug-user-id`
+- `x-debug-role`
+
+(Note: WS debug auth currently does not read `x-debug-data-scope`.)
 
 ## 7) Start the API
 
