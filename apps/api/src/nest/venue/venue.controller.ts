@@ -24,7 +24,7 @@ import { parseLimitOffset } from '../pagination'
 export class VenueController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly dataScopePolicy: DataScopePolicyService,
+    @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
     @Inject(AuthorizationService) private readonly authz: AuthorizationService,
   ) {}
 

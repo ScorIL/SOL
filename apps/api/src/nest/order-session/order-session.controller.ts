@@ -12,7 +12,7 @@ import { OrderSessionAccessGuard } from '../authz/authz-http.guards'
 export class OrderSessionController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly dataScopePolicy: DataScopePolicyService,
+    @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
   ) {}
 
   @Get('/:orderSessionId')

@@ -9,7 +9,7 @@ import { AuthorizationService } from './authorization.service'
 export class PostgresAuthorizationService extends AuthorizationService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly dataScopePolicy: DataScopePolicyService,
+    @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
   ) {
     super()
   }
