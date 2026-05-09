@@ -3160,6 +3160,7 @@ __metadata:
     "@types/node": "npm:^24.3.0"
     "@types/pg": "npm:^8.15.5"
     bullmq: "npm:^5.58.3"
+    dotenv: "npm:17.4.1"
     ioredis: "npm:^5.7.0"
     jose: "npm:^6.1.0"
     pg: "npm:^8.16.3"

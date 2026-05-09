@@ -1,6 +1,7 @@
+import path from 'node:path'
 import { SignJWT } from 'jose'
 import { TextEncoder } from 'node:util'
-import { loadEnv } from '../env'
+import { hydrateProcessEnvFromFiles, loadEnv } from '../env'
 import type { UserRole } from '../nest/authz/authz.types'
 
 function arg(name: string): string | null {
@@ -10,6 +11,7 @@ function arg(name: string): string | null {
 }
 
 async function main() {
+  hydrateProcessEnvFromFiles(path.join(__dirname, '../..'))
   const env = loadEnv(process.env)
   if (!env.JWT_SECRET) {
     throw new Error('JWT_SECRET is required to mint tokens')

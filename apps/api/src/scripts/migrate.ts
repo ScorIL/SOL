@@ -2,10 +2,11 @@ import 'reflect-metadata'
 
 import path from 'node:path'
 import { createPgPool } from '../db'
-import { loadEnv } from '../env'
+import { hydrateProcessEnvFromFiles, loadEnv } from '../env'
 import { runMigrations } from '../migrations/migrator'
 
 async function main() {
+  hydrateProcessEnvFromFiles(path.join(__dirname, '../..'))
   const env = loadEnv(process.env)
   const pool = createPgPool(env)
 

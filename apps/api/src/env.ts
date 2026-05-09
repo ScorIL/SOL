@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { config as loadDotenvFile } from 'dotenv'
 import { z } from 'zod'
 
 const EnvSchema = z.object({
@@ -33,6 +35,16 @@ const EnvSchema = z.object({
 })
 
 export type Env = z.infer<typeof EnvSchema>
+
+/**
+ * Merge repo `.env.shared` then `apps/api/.env` into `process.env` (local overrides).
+ * Nest injects env via `ConfigModule.forRoot()`; CLI scripts must call this first.
+ */
+export function hydrateProcessEnvFromFiles(apiPackageRootDir: string): void {
+  const repoRoot = path.resolve(apiPackageRootDir, '..', '..')
+  loadDotenvFile({ path: path.join(repoRoot, '.env.shared') })
+  loadDotenvFile({ path: path.join(apiPackageRootDir, '.env'), override: true })
+}
 
 export function loadEnv(processEnv: NodeJS.ProcessEnv): Env {
   return EnvSchema.parse(processEnv)
