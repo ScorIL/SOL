@@ -1,0 +1,39 @@
+---
+description: Do not use PostgreSQL ENUM types; use text + CHECK or lookup tables
+globs: **/*.sql
+alwaysApply: false
+---
+
+# No PostgreSQL ENUM types
+
+Never use native Postgres enums (`CREATE TYPE ... AS ENUM`, columns typed as enum).
+
+They are hard to rename, remove, reorder, and migrate. Prefer patterns already used in this repo.
+
+## Use instead
+
+### Small, fixed sets — `text` + `CHECK`
+
+```sql
+-- ✅ GOOD
+role text NOT NULL CHECK (role IN ('customer','venue_owner','venue_staff','moderator')),
+data_scope text NOT NULL DEFAULT 'real' CHECK (data_scope IN ('real','qa','dev')),
+```
+
+When changing allowed values: drop constraint → backfill → add constraint (see `005_data_scope.sql`).
+
+### Values with metadata or growth — lookup table + FK
+
+```sql
+CREATE TABLE order_status (code text PRIMARY KEY, sort_order int NOT NULL);
+-- column: status text NOT NULL REFERENCES order_status(code)
+```
+
+## Also avoid
+
+- Introducing enum types in ORM schemas (Prisma `enum`, etc.) if they map to Postgres ENUM
+- Suggesting `CREATE TYPE ... AS ENUM` in migrations or schema docs
+
+## App layer
+
+Keep the same closed set in TypeScript/Zod (e.g. JWT `role`, `data_scope`) alongside the DB constraint.
