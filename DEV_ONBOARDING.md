@@ -58,7 +58,7 @@ FEATURE_FLAGS=
 EOF
 ```
 
-**Visibility of venues/orders** is driven by **JWT claim `sol_ds`**: `real` (default), `qa`, or `dev` — mint with `yarn workspace @sol/api mint:jwt --dataScope qa ...`. Row columns: **`data_scope`** on `venue` / `order_session` / `app_user` with values `real` | `qa` | `dev`. Optional **`DATA_SCOPE_CAP`** caps what the server may return regardless of JWT (e.g. never `dev` on prod).
+**Visibility of venues/orders** is driven by **JWT claim `sol_ds`**: `real` (default), `qa`, or `dev` — mint with `yarn workspace @sol/api mint:jwt --dataScope qa ...`. Row columns: `**data_scope**` on `venue` / `order_session` / `app_user` with values `real` | `qa` | `dev`. Optional `**DATA_SCOPE_CAP**` caps what the server may return regardless of JWT (e.g. never `dev` on prod).
 
 `FEATURE_FLAGS` can be comma flags (`alpha,beta`), pairs (`alpha=1,beta=0`), or JSON `{"alpha":true}`. Rows in Postgres `feature_flag` override env for the same key.
 
@@ -92,6 +92,8 @@ yarn workspace @sol/api mint:jwt --userId <UUID_FROM_DB> --role customer
 
 Copy the printed token.
 
+JWT storage is **per app**: `sol.jwt.client` vs `sol.jwt.venue` (client and venue do not share the same saved token). Mint separate tokens for `customer` vs `venue_owner` / `venue_staff` when testing both apps.
+
 ## Debug auth headers (dev-only)
 
 We have debug auth implemented as guards/middleware, but **HTTP endpoints in this repo are currently JWT-only** (e.g. `/me` requires `Authorization: Bearer ...`).
@@ -111,7 +113,7 @@ Supported headers (when `DebugAuthGuard` is applied on an endpoint):
 
 ### WS debug headers (used by socket middleware)
 
-WS currently **always requires JWT** during the connection handshake. When debug WS auth is enabled, `x-debug-*` headers can be used to **override** the authenticated context after JWT succeeds:
+WS currently **always requires JWT** during the connection handshake. When debug WS auth is enabled, `x-debug-`* headers can be used to **override** the authenticated context after JWT succeeds:
 
 - `x-debug-user-id`
 - `x-debug-role`
@@ -130,6 +132,12 @@ Check health:
 ```bash
 curl -sS http://127.0.0.1:3200/health
 ```
+
+**Expo web:** the API enables CORS for Metro origins. Restart the API after pulling if `/health` works in `curl` but fails in the browser app.
+
+**Physical device:** `127.0.0.1` in `EXPO_PUBLIC_API_BASE_URL` points at the phone, not your Mac — use your machine’s LAN IP (e.g. `http://192.168.1.80:3200`).
+
+**Android emulator:** use `http://10.0.2.2:3200` instead of `127.0.0.1`.
 
 ## 8) Run Expo apps
 
@@ -161,10 +169,23 @@ EOF
 
 ### Start client app
 
+Metro default port: **8282**.
+
+**iOS simulator (dev build, not Expo Go):**
+
 ```bash
 cd apps/client
+# first time or after native dep changes — pick your simulator name from:
+# xcrun simctl list devices available | grep iPhone
+yarn ios -- --device "iPhone 17"
+
+# daily dev — Metro for the installed dev client (NOT Expo Go):
 yarn start
 ```
+
+`yarn start` uses `--dev-client`. For Expo Go only: `yarn start:go`.
+
+Open web preview: http://127.0.0.1:8282
 
 In the app:
 
@@ -174,10 +195,15 @@ In the app:
 
 ### Start venue app
 
+Metro default port: **8281** (parallel with client).
+
 ```bash
 cd apps/venue
-yarn start
+yarn ios -- --device "iPhone 17"   # first time / native changes
+yarn start                        # dev client on 8281
 ```
+
+Open web preview: http://127.0.0.1:8281
 
 In the app:
 
@@ -185,7 +211,37 @@ In the app:
 - paste a JWT minted for a `venue_owner` or `venue_staff` (depending on what you want to test)
 - use the lookup tabs to call protected endpoints
 
-## 9) One-shot realtime demo (optional)
+## 9) Request tracing & audit logs
+
+Every API request gets a **`traceId`** (from client header or server-generated UUID).
+
+**Client headers** (Expo apps send automatically):
+
+- `x-request-id` — preferred
+- Also accepted: `x-trace-id`, `x-correlation-id`
+
+**Response:** `x-trace-id` echo header.
+
+**Structured logs** (stdout JSON) include `traceId` on HTTP, audit, and outbox lines:
+
+```json
+{"level":"info","traceId":"abc-123","msg":"audit.recorded","action":"wallet_ledger.posted"}
+```
+
+**Find logs from an audit event** (CMS shows `traceId` on each row):
+
+```bash
+yarn workspace @sol/api dev 2>&1 | grep 'abc-123'
+```
+
+Admin read API (moderator JWT):
+
+- `GET /admin/audit?entityType=app_user&entityId=<uuid>`
+- `GET /admin/audit/by-trace/<traceId>`
+
+See [`apps/api/src/nest/audit/README.md`](apps/api/src/nest/audit/README.md).
+
+## 10) One-shot realtime demo (optional)
 
 This script validates end-to-end: DB → ledger+outbox → BullMQ worker → socket.io signal.
 
@@ -198,3 +254,4 @@ If you already run Postgres/Redis yourself:
 ```bash
 SKIP_DOCKER=1 DEMO_API_PORT=3201 yarn workspace @sol/api demo:realtime
 ```
+

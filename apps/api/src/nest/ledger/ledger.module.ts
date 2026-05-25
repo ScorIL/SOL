@@ -3,14 +3,18 @@ import type { Pool } from 'pg'
 import { PG_POOL } from '../tokens'
 import { LedgerService } from '../../ledger/ledger.service'
 import { InfraModule } from '../infra.module'
+import { AuditModule } from '../audit/audit.module'
+import { AuditService } from '../audit/audit.service'
+import { createLedgerAuditWriter } from '../audit/ledger-audit.adapter'
 
 @Module({
-  imports: [InfraModule],
+  imports: [InfraModule, AuditModule],
   providers: [
     {
       provide: LedgerService,
-      useFactory: (pool: Pool) => new LedgerService(pool),
-      inject: [PG_POOL],
+      useFactory: (pool: Pool, audit: AuditService) =>
+        new LedgerService(pool, createLedgerAuditWriter(audit)),
+      inject: [PG_POOL, AuditService],
     },
   ],
   exports: [LedgerService],

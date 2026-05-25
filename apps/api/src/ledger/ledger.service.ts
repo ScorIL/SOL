@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg'
+import type { EntityAuditWriter, LedgerAuditContext } from './ledger-audit'
+import { AuditAction } from '../nest/audit/audit.actions'
 
 export type LedgerEntry = Readonly<{
   id: string
@@ -38,24 +40,31 @@ async function withTx<T>(pool: Pool, fn: (c: PoolClient) => Promise<T>): Promise
 }
 
 export class LedgerService {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly audit?: EntityAuditWriter,
+  ) {}
 
   /**
    * Minimal, server-authoritative credit operation:
    * - inserts into wallet_ledger
    * - inserts into event_outbox
-   * Both are done in the same DB transaction.
+   * - records entity_audit_event (when audit writer is configured)
+   * All are done in the same DB transaction.
    */
   async creditBonus(params: {
     userId: string
     currency: string
     amountMinor: number
     idempotencyKey: string
+    auditContext?: LedgerAuditContext
   }): Promise<{ ledger: LedgerEntry; outbox: OutboxEvent }> {
-    const { userId, currency, amountMinor, idempotencyKey } = params
+    const { userId, currency, amountMinor, idempotencyKey, auditContext } = params
 
     if (!Number.isInteger(amountMinor)) throw new Error('amountMinor must be integer')
     if (!idempotencyKey) throw new Error('idempotencyKey is required')
+
+    const ctx = this.audit?.resolveContext(auditContext)
 
     return withTx(this.pool, async (c) => {
       const ledgerRes = await c.query<LedgerEntry>(
@@ -68,6 +77,7 @@ export class LedgerService {
         [userId, currency, amountMinor, idempotencyKey],
       )
 
+      const isNewLedger = ledgerRes.rows.length > 0
       let ledger = ledgerRes.rows[0]
       if (!ledger) {
         const existing = await c.query<LedgerEntry>(
@@ -78,10 +88,12 @@ export class LedgerService {
         if (!ledger) throw new Error('Idempotency conflict but existing row not found')
       }
 
+      const traceId = ctx?.traceId
       const dedupeKey = `wallet_ledger_posted:${ledger.id}`
       const payload = {
         ledgerId: ledger.id,
         userId: ledger.user_id,
+        ...(traceId ? { traceId } : {}),
       }
 
       const outboxRes = await c.query<OutboxEvent>(
@@ -102,6 +114,22 @@ export class LedgerService {
         )
         outbox = existing.rows[0]
         if (!outbox) throw new Error('Outbox dedupe conflict but existing row not found')
+      }
+
+      if (isNewLedger && this.audit && ctx) {
+        await this.audit.record(c, ctx, {
+          action: AuditAction.WalletLedgerPosted,
+          links: [
+            { entityType: 'app_user', entityId: ledger.user_id, linkRole: 'subject' },
+            { entityType: 'wallet_ledger', entityId: ledger.id, linkRole: 'subject' },
+          ],
+          payload: {
+            ledgerId: ledger.id,
+            currency: ledger.currency,
+            amountMinor: ledger.amount_minor,
+            type: ledger.type,
+          },
+        })
       }
 
       return { ledger, outbox }

@@ -16,7 +16,12 @@ export type RequestContext = Readonly<{
 }>
 
 export function buildRequestContext(req: Request): RequestContext {
-  const incoming = (req.header('x-request-id') ?? req.header('x-trace-id') ?? '').trim()
+  const incoming = (
+    req.header('x-request-id') ??
+    req.header('x-trace-id') ??
+    req.header('x-correlation-id') ??
+    ''
+  ).trim()
   const traceId = safeTraceId(incoming) ?? crypto.randomUUID()
 
   const originRaw = (req.header('x-sol-origin') ?? '').trim().toLowerCase()

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { Worker } from 'bullmq'
 import type { Job } from 'bullmq'
 import { loadEnv } from '../../env'
@@ -6,10 +6,12 @@ import { OutboxService } from './outbox.service'
 import { RealtimeGateway } from '../realtime.gateway'
 import type { OutboxRow } from './outbox.types'
 import type { PoolClient } from 'pg'
+import { requestContextStorage } from '../request-context.store'
+import { systemContext } from '../audit/audit.types'
+import { solLog } from '../sol-logger'
 
 @Injectable()
 export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(OutboxWorker.name)
   private worker: Worker | undefined
 
   constructor(
@@ -19,9 +21,11 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     const env = loadEnv(process.env)
-    this.logger.log(
-      `outbox injected: ${Boolean(this.outbox)} realtime injected: ${Boolean(this.realtime)}`,
-    )
+    solLog.info('outbox.worker.init', {
+      traceId: systemContext().traceId,
+      outboxInjected: Boolean(this.outbox),
+      realtimeInjected: Boolean(this.realtime),
+    })
     this.worker = new Worker(
       'outbox',
       async (job: Job) => {
@@ -33,9 +37,14 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
       },
     )
     this.worker.on('failed', (job, err) => {
-      this.logger.error(`job failed id=${job?.id} name=${job?.name}`, err as any)
+      solLog.error('outbox.job.failed', {
+        traceId: systemContext().traceId,
+        jobId: job?.id ?? null,
+        jobName: job?.name ?? null,
+        error: err instanceof Error ? err.message : String(err),
+      })
     })
-    this.logger.log('outbox worker started')
+    solLog.info('outbox.worker.started', { traceId: systemContext().traceId })
   }
 
   async onModuleDestroy() {
@@ -47,7 +56,10 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     await this.outbox.withTx(async (c) => {
       const rows = await this.outbox.claimPendingBatch(c, limit)
       if (rows.length > 0) {
-        this.logger.log(`outbox claimed ${rows.length} row(s)`)
+        solLog.info('outbox.claimed', {
+          traceId: systemContext().traceId,
+          count: rows.length,
+        })
       }
       for (const row of rows) {
         await this.processOne(c, row)
@@ -56,13 +68,38 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async processOne(client: PoolClient, row: OutboxRow) {
-    try {
-      await this.dispatch(row.type, row.payload)
-      await this.outbox.markPublished(client, row.id)
-    } catch (e) {
-      this.logger.error(`outbox failed id=${row.id} type=${row.type}`, e as any)
-      await this.outbox.markFailed(client, row.id, e)
-    }
+    const payload = row.payload as Record<string, unknown> | null
+    const traceId =
+      typeof payload?.traceId === 'string' && payload.traceId.length > 0
+        ? payload.traceId
+        : row.id
+    const ctx = systemContext(traceId)
+
+    await new Promise<void>((resolve, reject) => {
+      requestContextStorage.run(ctx as never, () => {
+        void (async () => {
+          try {
+            await this.dispatch(row.type, row.payload)
+            await this.outbox.markPublished(client, row.id)
+            solLog.info('outbox.published', {
+              traceId,
+              outboxId: row.id,
+              type: row.type,
+            })
+            resolve()
+          } catch (e) {
+            solLog.error('outbox.failed', {
+              traceId,
+              outboxId: row.id,
+              type: row.type,
+              error: e instanceof Error ? e.message : String(e),
+            })
+            await this.outbox.markFailed(client, row.id, e)
+            resolve()
+          }
+        })().catch(reject)
+      })
+    })
   }
 
   private async dispatch(type: string, payload: any) {

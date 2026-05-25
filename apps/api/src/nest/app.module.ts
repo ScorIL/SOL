@@ -20,6 +20,9 @@ import { SignatureAuthGuard } from './authn/signature/signature.guard'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { RequestContextInterceptor } from './request-context.interceptor'
 import { FeatureFlagsModule } from './features/feature-flags.module'
+import { AuditModule } from './audit/audit.module'
+import { RequestLoggingInterceptor } from './request-logging.interceptor'
+import { ModeratorGuard } from './authz/moderator.guard'
 
 @Module({
   imports: [
@@ -36,6 +39,7 @@ import { FeatureFlagsModule } from './features/feature-flags.module'
     RealtimeModule,
     OutboxModule,
     FeatureFlagsModule,
+    AuditModule,
   ],
   controllers: [
     HealthController,
@@ -51,7 +55,9 @@ import { FeatureFlagsModule } from './features/feature-flags.module'
     SignatureAuthGuard,
     VenueAccessGuard,
     OrderSessionAccessGuard,
+    ModeratorGuard,
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
   ],
 })
 export class AppModule {}
