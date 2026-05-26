@@ -4,9 +4,15 @@ import path from 'node:path'
 import { createPgPool } from '../src/db'
 import { loadEnv } from '../src/env'
 import { runMigrations } from '../src/migrations/migrator'
+import { AuditAction } from '../src/nest/audit/audit.actions'
+import { AuditService } from '../src/nest/audit/audit.service'
+import { AdminDataService } from '../src/nest/admin/admin-data.service'
+import { AdminService } from '../src/nest/admin/admin.service'
 import type { AuthContext } from '../src/nest/authz/authz.types'
 import { PostgresAuthorizationService } from '../src/nest/authz/postgres-authorization.service'
+import { DomainTxService } from '../src/nest/domain/domain-tx.service'
 import { DataScopePolicyService } from '../src/nest/features/data-scope-policy.service'
+import { runWithRequestContext } from '../src/nest/request-context.store'
 
 const env = loadEnv({
   ...process.env,
@@ -124,6 +130,7 @@ describe('CMS authz (AuthorizationService option A)', () => {
     expect(caps.cmsAccess).toBe(true)
     expect(caps.users.list).toBe(true)
     expect(caps.users.write).toBe(false)
+    expect(caps.audit.read).toBe(true)
     expect(caps.cmsAccessManage).toBe(false)
     expect(caps.allowedWidgetIds).toContain('users_total')
     expect(caps.allowedWidgetIds).not.toContain('outbox_pending')
@@ -186,5 +193,62 @@ describe('admin HTTP CRUD', () => {
     await expect(
       pool.query(`INSERT INTO app_user(role, locale, currency) VALUES ('customer','xx','RUB')`),
     ).rejects.toThrow()
+  })
+})
+
+describe('admin data audit', () => {
+  const pool = createPgPool(env)
+  const audit = new AuditService(pool)
+  const adminData = new AdminDataService(
+    pool,
+    new AdminService(pool),
+    new DomainTxService(pool),
+    audit,
+  )
+
+  beforeAll(async () => {
+    await runMigrations(pool, path.resolve(__dirname, '../migrations'))
+  })
+
+  beforeEach(async () => {
+    await pool.query(`
+      TRUNCATE entity_audit_link, entity_audit_event,
+        offer, venue_staff_assignment, order_session, venue, app_user
+      RESTART IDENTITY CASCADE
+    `)
+  })
+
+  it('createUser records app_user.created', async () => {
+    const actorId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO app_user(role, locale, currency) VALUES ('moderator','ru','RUB') RETURNING id`,
+      )
+    ).rows[0]!.id
+
+    const user = await runWithRequestContext(
+      {
+        traceId: 'admin-audit-create-user',
+        origin: 'cms',
+        auth: { userId: actorId, role: 'moderator' },
+        caller: null,
+      },
+      () =>
+        adminData.createUser({
+          role: 'customer',
+          locale: 'ru',
+          currency: 'RUB',
+          dataScope: 'real',
+        }),
+    )
+
+    const events = await audit.listByEntity({
+      entityType: 'app_user',
+      entityId: String(user.id),
+      limit: 10,
+      offset: 0,
+    })
+    expect(events).toHaveLength(1)
+    expect(events[0].action).toBe(AuditAction.AppUserCreated)
+    expect(events[0].traceId).toBe('admin-audit-create-user')
   })
 })

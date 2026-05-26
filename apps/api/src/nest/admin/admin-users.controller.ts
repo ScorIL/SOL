@@ -28,8 +28,8 @@ export class AdminUsersController {
     const auth = req.auth as AuthContext
     const { limit, offset } = parseLimitOffset(limitRaw, offsetRaw)
     return this.data.listUsers(this.dataScopePolicy.visibleRowScopes(auth), {
-      role,
-      dataScope,
+      ...(role?.trim() ? { role: role.trim() } : {}),
+      ...(dataScope?.trim() ? { dataScope: dataScope.trim() } : {}),
       limit,
       offset,
     })

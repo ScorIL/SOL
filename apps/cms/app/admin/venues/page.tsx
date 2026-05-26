@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { DataTable, PageHeader } from '@/components/admin/DataTable'
 import { apiFetch } from '@/lib/api'
 import { getJwtFromCookie } from '@/lib/auth'
@@ -17,8 +18,19 @@ export default async function VenuesPage() {
           { key: 'timezone', label: 'TZ' },
           { key: 'currency', label: 'Currency' },
           { key: 'dataScope', label: 'Scope' },
+          { key: 'audit', label: 'Audit' },
         ]}
-        rows={rows}
+        rows={rows.map((v) => ({
+          ...v,
+          audit: (
+            <Link
+              href={`/admin/venues/${String(v.id)}/audit`}
+              className="text-sky-400 hover:underline"
+            >
+              timeline
+            </Link>
+          ),
+        }))}
       />
     </div>
   )

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { DataTable, PageHeader } from '@/components/admin/DataTable'
 import { apiFetch } from '@/lib/api'
 import { getJwtFromCookie } from '@/lib/auth'
@@ -16,8 +17,19 @@ export default async function UsersPage() {
           { key: 'locale', label: 'Locale' },
           { key: 'currency', label: 'Currency' },
           { key: 'dataScope', label: 'Scope' },
+          { key: 'audit', label: 'Audit' },
         ]}
-        rows={users}
+        rows={users.map((u) => ({
+          ...u,
+          audit: (
+            <Link
+              href={`/admin/users/${String(u.id)}/audit`}
+              className="text-sky-400 hover:underline"
+            >
+              timeline
+            </Link>
+          ),
+        }))}
       />
     </div>
   )

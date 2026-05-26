@@ -188,7 +188,7 @@ yarn start
 
 `yarn start` uses `--dev-client`. For Expo Go only: `yarn start:go`.
 
-Open web preview: http://127.0.0.1:8282
+Open web preview: [http://127.0.0.1:8282](http://127.0.0.1:8282)
 
 In the app:
 
@@ -206,7 +206,7 @@ yarn ios -- --device "iPhone 17"   # first time / native changes
 yarn start                        # dev client on 8281
 ```
 
-Open web preview: http://127.0.0.1:8281
+Open web preview: [http://127.0.0.1:8281](http://127.0.0.1:8281)
 
 In the app:
 
@@ -216,7 +216,7 @@ In the app:
 
 ## 9) Request tracing & audit logs
 
-Every API request gets a **`traceId`** (from client header or server-generated UUID).
+Every API request gets a `**traceId`** (from client header or server-generated UUID).
 
 **Client headers** (Expo apps send automatically):
 
@@ -242,7 +242,7 @@ Admin read API (moderator JWT):
 - `GET /admin/audit?entityType=app_user&entityId=<uuid>`
 - `GET /admin/audit/by-trace/<traceId>`
 
-See [`apps/api/src/nest/audit/README.md`](apps/api/src/nest/audit/README.md).
+See `[apps/api/src/nest/audit/README.md](apps/api/src/nest/audit/README.md)`.
 
 ## 10) CMS platform admin (port 8280)
 
@@ -250,24 +250,25 @@ See [`apps/api/src/nest/audit/README.md`](apps/api/src/nest/audit/README.md).
 yarn workspace cms dev
 ```
 
-Open http://localhost:8280 — login with a dev JWT for a user that has CMS access.
+Open [http://localhost:8280](http://localhost:8280) — login with a dev JWT for a user that has CMS access.
 
-**CMS access is separate from `app_user.role`.** Mint identity JWT, then grant CMS in DB:
-
-```bash
-yarn workspace @sol/api mint:jwt --userId <uuid> --role customer
-```
+**Easiest:**
 
 ```bash
-docker exec -i api-postgres-1 psql -U postgres -d sol_test <<'SQL'
-INSERT INTO cms_user_access(user_id, enabled) VALUES ('<uuid>', true)
-ON CONFLICT (user_id) DO UPDATE SET enabled = true;
-INSERT INTO cms_user_role(user_id, role_id) VALUES ('<uuid>', 'dev_admin')
-ON CONFLICT DO NOTHING;
-SQL
+yarn workspace @sol/api cms:dev-token
+# copy JWT → http://localhost:8280/login
 ```
 
-Roles: `reader` (read-only), `support` (+ writes), `dev_admin` (full + CMS access editor).
+**Manual:** CMS access is separate from domain `app_user.role`:
+
+```bash
+yarn workspace @sol/api mint:jwt --userId <uuid> --role moderator
+yarn workspace @sol/api cms:grant --userId <uuid> --cmsRole dev_admin
+```
+
+Roles: `reader` (read-only + audit), `support` (+ writes), `dev_admin` (full + CMS access editor).
+
+User **audit timeline** in CMS: Users → **timeline** → `GET /admin/audit` (grant `audit:read`; migration `008_cms_audit_read_grant.sql`).
 
 Authorization: `AuthorizationService` policy methods — see [docs/CMS.md](docs/CMS.md).
 

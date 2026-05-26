@@ -3,6 +3,7 @@ export const CmsGrantKeys = [
   'dashboard:read',
   'users:read',
   'users:write',
+  'audit:read',
   'venues:read',
   'venues:write',
   'offers:read',
@@ -144,6 +145,7 @@ export type AdminCapabilities = Readonly<{
   venues: Readonly<{ list: boolean; write: boolean }>
   offers: Readonly<{ list: boolean; write: boolean; publish: boolean }>
   catalogs: Readonly<{ list: boolean; write: boolean }>
+  audit: Readonly<{ read: boolean }>
   cmsAccessManage: boolean
   allowedWidgetIds: readonly string[]
 }>

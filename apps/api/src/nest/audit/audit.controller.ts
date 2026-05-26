@@ -8,16 +8,18 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { JwtAuthGuard } from '../authn/jwt-http.guard'
-import { ModeratorGuard } from '../authz/moderator.guard'
 import { parseLimitOffset } from '../pagination'
+import { AdminPolicy } from '../admin/admin-policy.decorator'
+import { AdminPolicyGuard } from '../admin/admin-policy.guard'
 import { AuditService } from './audit.service'
 
 @Controller('/admin/audit')
-@UseGuards(JwtAuthGuard, ModeratorGuard)
+@UseGuards(JwtAuthGuard, AdminPolicyGuard)
 export class AuditController {
   constructor(@Inject(AuditService) private readonly audit: AuditService) {}
 
   @Get()
+  @AdminPolicy('canAdminReadAudit')
   async listByEntity(
     @Query('entityType') entityType?: string,
     @Query('entityId') entityId?: string,
@@ -41,6 +43,7 @@ export class AuditController {
   }
 
   @Get('/by-trace/:traceId')
+  @AdminPolicy('canAdminReadAudit')
   async listByTrace(
     @Param('traceId') traceId: string,
     @Query('limit') limitRaw?: string,

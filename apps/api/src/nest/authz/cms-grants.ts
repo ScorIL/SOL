@@ -5,6 +5,7 @@ const GRANT_SET = new Set<string>([
   'dashboard:read',
   'users:read',
   'users:write',
+  'audit:read',
   'venues:read',
   'venues:write',
   'offers:read',

@@ -31,8 +31,8 @@ export class AdminOffersController {
       throw new BadRequestException('invalid status')
     }
     return this.data.listOffers(this.dataScopePolicy.visibleRowScopes(auth), {
-      venueId,
-      status: status?.trim(),
+      ...(venueId?.trim() ? { venueId: venueId.trim() } : {}),
+      ...(status?.trim() ? { status: status.trim() } : {}),
       limit,
       offset,
     })

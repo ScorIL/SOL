@@ -1,4 +1,6 @@
-export function PageHeader({ title, action }: { title: string; action?: React.ReactNode }) {
+import { isValidElement, type ReactNode } from 'react'
+
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <div className="mb-6 flex items-center justify-between">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -45,8 +47,9 @@ export function DataTable({
   )
 }
 
-function formatCell(v: unknown): string {
+function formatCell(v: unknown): ReactNode {
   if (v === null || v === undefined) return '—'
+  if (isValidElement(v)) return v
   if (typeof v === 'object') return JSON.stringify(v)
   return String(v)
 }

@@ -1,11 +1,12 @@
-// audit:exempt CMS platform admin MVP — entity audit timeline for admin CRUD in follow-up
-
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import type { CmsRoleId } from '@sol/shared'
 import { CmsRoleIds } from '@sol/shared'
 import type { DashboardLayout } from '@sol/shared'
+import { AuditAction } from '../audit/audit.actions'
+import { AuditService } from '../audit/audit.service'
 import { isCmsGrantKey } from '../authz/cms-grants'
+import { DomainTxService } from '../domain/domain-tx.service'
 import { PG_POOL } from '../tokens'
 import { AdminService } from './admin.service'
 
@@ -14,6 +15,8 @@ export class AdminDataService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(AdminService) private readonly admin: AdminService,
+    @Inject(DomainTxService) private readonly domainTx: DomainTxService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   async listUsers(
@@ -47,13 +50,17 @@ export class AdminDataService {
   }) {
     await this.admin.assertLocaleEnabled(body.locale)
     await this.admin.assertCurrencyEnabled(body.currency)
-    const r = await this.pool.query(
-      `INSERT INTO app_user(role, locale, currency, data_scope)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, role, locale, currency, data_scope, created_at`,
-      [body.role, body.locale, body.currency, body.dataScope],
-    )
-    return mapUser(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const user = await insertUser(client, body)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.AppUserCreated,
+        entityType: 'app_user',
+        entityId: String(user.id),
+        before: null,
+        after: user,
+      })
+      return user
+    })
   }
 
   async getUser(id: string, visible: string[]) {
@@ -71,41 +78,48 @@ export class AdminDataService {
     visible: string[],
     body: { role?: string; locale?: string; currency?: string; dataScope?: string },
   ) {
-    const existing = await this.pool.query(
-      `SELECT id FROM app_user WHERE id = $1 AND data_scope = ANY($2::text[])`,
-      [id, visible],
-    )
-    if (existing.rows.length === 0) throw new NotFoundException()
-
-    const sets: string[] = []
-    const params: unknown[] = [id]
-    if (body.role !== undefined) {
-      params.push(body.role.trim())
-      sets.push(`role = $${params.length}`)
-    }
-    if (body.locale !== undefined) {
-      await this.admin.assertLocaleEnabled(body.locale.trim())
-      params.push(body.locale.trim())
-      sets.push(`locale = $${params.length}`)
-    }
+    if (body.locale !== undefined) await this.admin.assertLocaleEnabled(body.locale.trim())
     if (body.currency !== undefined) {
-      const currency = body.currency.trim().toUpperCase()
-      await this.admin.assertCurrencyEnabled(currency)
-      params.push(currency)
-      sets.push(`currency = $${params.length}`)
+      await this.admin.assertCurrencyEnabled(body.currency.trim().toUpperCase())
     }
-    if (body.dataScope !== undefined) {
-      params.push(body.dataScope.trim())
-      sets.push(`data_scope = $${params.length}`)
-    }
-    if (sets.length === 0) throw new BadRequestException('no fields to update')
 
-    const r = await this.pool.query(
-      `UPDATE app_user SET ${sets.join(', ')} WHERE id = $1
-       RETURNING id, role, locale, currency, data_scope, created_at`,
-      params,
-    )
-    return mapUser(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadUser(client, id, visible)
+      const sets: string[] = []
+      const params: unknown[] = [id]
+      if (body.role !== undefined) {
+        params.push(body.role.trim())
+        sets.push(`role = $${params.length}`)
+      }
+      if (body.locale !== undefined) {
+        params.push(body.locale.trim())
+        sets.push(`locale = $${params.length}`)
+      }
+      if (body.currency !== undefined) {
+        params.push(body.currency.trim().toUpperCase())
+        sets.push(`currency = $${params.length}`)
+      }
+      if (body.dataScope !== undefined) {
+        params.push(body.dataScope.trim())
+        sets.push(`data_scope = $${params.length}`)
+      }
+      if (sets.length === 0) throw new BadRequestException('no fields to update')
+
+      const r = await client.query(
+        `UPDATE app_user SET ${sets.join(', ')} WHERE id = $1
+         RETURNING id, role, locale, currency, data_scope, created_at`,
+        params,
+      )
+      const after = mapUser(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.AppUserUpdated,
+        entityType: 'app_user',
+        entityId: id,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async listVenues(visible: string[], limit: number, offset: number) {
@@ -128,13 +142,23 @@ export class AdminDataService {
     await this.admin.assertUserExists(body.ownerUserId)
     this.admin.assertTimezone(body.timezone)
     await this.admin.assertCurrencyEnabled(body.currency)
-    const r = await this.pool.query(
-      `INSERT INTO venue(owner_user_id, name, timezone, currency, data_scope)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, owner_user_id, name, timezone, currency, data_scope, created_at`,
-      [body.ownerUserId, body.name, body.timezone, body.currency, body.dataScope],
-    )
-    return mapVenue(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const r = await client.query(
+        `INSERT INTO venue(owner_user_id, name, timezone, currency, data_scope)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, owner_user_id, name, timezone, currency, data_scope, created_at`,
+        [body.ownerUserId, body.name, body.timezone, body.currency, body.dataScope],
+      )
+      const venue = mapVenue(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.VenueCreated,
+        entityType: 'venue',
+        entityId: String(venue.id),
+        before: null,
+        after: venue,
+      })
+      return venue
+    })
   }
 
   async getVenue(id: string, visible: string[]) {
@@ -158,46 +182,53 @@ export class AdminDataService {
       dataScope?: string
     },
   ) {
-    const existing = await this.pool.query(
-      `SELECT id FROM venue WHERE id = $1 AND data_scope = ANY($2::text[])`,
-      [id, visible],
-    )
-    if (existing.rows.length === 0) throw new NotFoundException()
-
-    const sets: string[] = []
-    const params: unknown[] = [id]
-    if (body.ownerUserId !== undefined) {
-      await this.admin.assertUserExists(body.ownerUserId.trim())
-      params.push(body.ownerUserId.trim())
-      sets.push(`owner_user_id = $${params.length}`)
-    }
-    if (body.name !== undefined) {
-      params.push(body.name.trim())
-      sets.push(`name = $${params.length}`)
-    }
-    if (body.timezone !== undefined) {
-      this.admin.assertTimezone(body.timezone.trim())
-      params.push(body.timezone.trim())
-      sets.push(`timezone = $${params.length}`)
-    }
+    if (body.ownerUserId !== undefined) await this.admin.assertUserExists(body.ownerUserId.trim())
+    if (body.timezone !== undefined) this.admin.assertTimezone(body.timezone.trim())
     if (body.currency !== undefined) {
-      const currency = body.currency.trim().toUpperCase()
-      await this.admin.assertCurrencyEnabled(currency)
-      params.push(currency)
-      sets.push(`currency = $${params.length}`)
+      await this.admin.assertCurrencyEnabled(body.currency.trim().toUpperCase())
     }
-    if (body.dataScope !== undefined) {
-      params.push(body.dataScope.trim())
-      sets.push(`data_scope = $${params.length}`)
-    }
-    if (sets.length === 0) throw new BadRequestException('no fields to update')
 
-    const r = await this.pool.query(
-      `UPDATE venue SET ${sets.join(', ')} WHERE id = $1
-       RETURNING id, owner_user_id, name, timezone, currency, data_scope, created_at`,
-      params,
-    )
-    return mapVenue(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadVenue(client, id, visible)
+      const sets: string[] = []
+      const params: unknown[] = [id]
+      if (body.ownerUserId !== undefined) {
+        params.push(body.ownerUserId.trim())
+        sets.push(`owner_user_id = $${params.length}`)
+      }
+      if (body.name !== undefined) {
+        params.push(body.name.trim())
+        sets.push(`name = $${params.length}`)
+      }
+      if (body.timezone !== undefined) {
+        params.push(body.timezone.trim())
+        sets.push(`timezone = $${params.length}`)
+      }
+      if (body.currency !== undefined) {
+        params.push(body.currency.trim().toUpperCase())
+        sets.push(`currency = $${params.length}`)
+      }
+      if (body.dataScope !== undefined) {
+        params.push(body.dataScope.trim())
+        sets.push(`data_scope = $${params.length}`)
+      }
+      if (sets.length === 0) throw new BadRequestException('no fields to update')
+
+      const r = await client.query(
+        `UPDATE venue SET ${sets.join(', ')} WHERE id = $1
+         RETURNING id, owner_user_id, name, timezone, currency, data_scope, created_at`,
+        params,
+      )
+      const after = mapVenue(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.VenueUpdated,
+        entityType: 'venue',
+        entityId: id,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async listOffers(
@@ -226,13 +257,23 @@ export class AdminDataService {
 
   async createOffer(body: { venueId: string; title: string; dataScope: string }) {
     await this.admin.assertVenueExists(body.venueId)
-    const r = await this.pool.query(
-      `INSERT INTO offer(venue_id, title, status, data_scope)
-       VALUES ($1, $2, 'draft', $3)
-       RETURNING id, venue_id, title, status, data_scope, created_at, updated_at`,
-      [body.venueId, body.title, body.dataScope],
-    )
-    return mapOffer(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const r = await client.query(
+        `INSERT INTO offer(venue_id, title, status, data_scope)
+         VALUES ($1, $2, 'draft', $3)
+         RETURNING id, venue_id, title, status, data_scope, created_at, updated_at`,
+        [body.venueId, body.title, body.dataScope],
+      )
+      const offer = mapOffer(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.OfferCreated,
+        entityType: 'offer',
+        entityId: String(offer.id),
+        before: null,
+        after: offer,
+      })
+      return offer
+    })
   }
 
   async getOffer(id: string, visible: string[]) {
@@ -251,55 +292,82 @@ export class AdminDataService {
     visible: string[],
     body: { title?: string; dataScope?: string },
   ) {
-    const existing = await this.pool.query(
-      `SELECT o.id FROM offer o JOIN venue v ON v.id = o.venue_id
-       WHERE o.id = $1 AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[])`,
-      [id, visible],
-    )
-    if (existing.rows.length === 0) throw new NotFoundException()
+    return this.domainTx.run(async (client) => {
+      const before = await loadOffer(client, id, visible)
+      const sets: string[] = ['updated_at = now()']
+      const params: unknown[] = [id]
+      if (body.title !== undefined) {
+        params.push(body.title.trim())
+        sets.push(`title = $${params.length}`)
+      }
+      if (body.dataScope !== undefined) {
+        params.push(body.dataScope.trim())
+        sets.push(`data_scope = $${params.length}`)
+      }
+      if (sets.length === 1) throw new BadRequestException('no fields to update')
 
-    const sets: string[] = ['updated_at = now()']
-    const params: unknown[] = [id]
-    if (body.title !== undefined) {
-      params.push(body.title.trim())
-      sets.push(`title = $${params.length}`)
-    }
-    if (body.dataScope !== undefined) {
-      params.push(body.dataScope.trim())
-      sets.push(`data_scope = $${params.length}`)
-    }
-    if (sets.length === 1) throw new BadRequestException('no fields to update')
-
-    const r = await this.pool.query(
-      `UPDATE offer SET ${sets.join(', ')} WHERE id = $1
-       RETURNING id, venue_id, title, status, data_scope, created_at, updated_at`,
-      params,
-    )
-    return mapOffer(r.rows[0]!)
+      const r = await client.query(
+        `UPDATE offer SET ${sets.join(', ')} WHERE id = $1
+         RETURNING id, venue_id, title, status, data_scope, created_at, updated_at`,
+        params,
+      )
+      const after = mapOffer(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.OfferUpdated,
+        entityType: 'offer',
+        entityId: id,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async publishOffer(id: string, visible: string[]) {
-    const r = await this.pool.query(
-      `UPDATE offer o SET status = 'published', updated_at = now()
-       FROM venue v WHERE o.id = $1 AND o.venue_id = v.id
-         AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[]) AND o.status = 'draft'
-       RETURNING o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at`,
-      [id, visible],
-    )
-    if (r.rows.length === 0) throw new NotFoundException('offer not found or not draft')
-    return mapOffer(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadOffer(client, id, visible)
+      if (before.status !== 'draft') throw new NotFoundException('offer not found or not draft')
+      const r = await client.query(
+        `UPDATE offer o SET status = 'published', updated_at = now()
+         FROM venue v WHERE o.id = $1 AND o.venue_id = v.id
+           AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[]) AND o.status = 'draft'
+         RETURNING o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at`,
+        [id, visible],
+      )
+      if (r.rows.length === 0) throw new NotFoundException('offer not found or not draft')
+      const after = mapOffer(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.OfferPublished,
+        entityType: 'offer',
+        entityId: id,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async archiveOffer(id: string, visible: string[]) {
-    const r = await this.pool.query(
-      `UPDATE offer o SET status = 'archived', updated_at = now()
-       FROM venue v WHERE o.id = $1 AND o.venue_id = v.id
-         AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[])
-       RETURNING o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at`,
-      [id, visible],
-    )
-    if (r.rows.length === 0) throw new NotFoundException()
-    return mapOffer(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadOffer(client, id, visible)
+      const r = await client.query(
+        `UPDATE offer o SET status = 'archived', updated_at = now()
+         FROM venue v WHERE o.id = $1 AND o.venue_id = v.id
+           AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[])
+         RETURNING o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at`,
+        [id, visible],
+      )
+      if (r.rows.length === 0) throw new NotFoundException()
+      const after = mapOffer(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.OfferArchived,
+        entityType: 'offer',
+        entityId: id,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async listLocales() {
@@ -310,12 +378,22 @@ export class AdminDataService {
   }
 
   async createLocale(body: { code: string; name: string; enabled: boolean }) {
-    const r = await this.pool.query(
-      `INSERT INTO locale_catalog(code, name, enabled) VALUES ($1, $2, $3)
-       RETURNING code, name, enabled, created_at`,
-      [body.code, body.name, body.enabled],
-    )
-    return mapLocale(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const r = await client.query(
+        `INSERT INTO locale_catalog(code, name, enabled) VALUES ($1, $2, $3)
+         RETURNING code, name, enabled, created_at`,
+        [body.code, body.name, body.enabled],
+      )
+      const locale = mapLocale(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.LocaleCatalogCreated,
+        entityType: 'locale_catalog',
+        entityId: String(locale.code),
+        before: null,
+        after: locale,
+      })
+      return locale
+    })
   }
 
   async patchLocale(code: string, body: { name?: string; enabled?: boolean }) {
@@ -328,24 +406,35 @@ export class AdminDataService {
         throw new BadRequestException('locale in use by users')
       }
     }
-    const sets: string[] = []
-    const params: unknown[] = [code]
-    if (body.name !== undefined) {
-      params.push(body.name.trim())
-      sets.push(`name = $${params.length}`)
-    }
-    if (body.enabled !== undefined) {
-      params.push(body.enabled)
-      sets.push(`enabled = $${params.length}`)
-    }
-    if (sets.length === 0) throw new BadRequestException('no fields to update')
-    const r = await this.pool.query(
-      `UPDATE locale_catalog SET ${sets.join(', ')} WHERE code = $1
-       RETURNING code, name, enabled, created_at`,
-      params,
-    )
-    if (r.rows.length === 0) throw new NotFoundException()
-    return mapLocale(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadLocale(client, code)
+      const sets: string[] = []
+      const params: unknown[] = [code]
+      if (body.name !== undefined) {
+        params.push(body.name.trim())
+        sets.push(`name = $${params.length}`)
+      }
+      if (body.enabled !== undefined) {
+        params.push(body.enabled)
+        sets.push(`enabled = $${params.length}`)
+      }
+      if (sets.length === 0) throw new BadRequestException('no fields to update')
+      const r = await client.query(
+        `UPDATE locale_catalog SET ${sets.join(', ')} WHERE code = $1
+         RETURNING code, name, enabled, created_at`,
+        params,
+      )
+      if (r.rows.length === 0) throw new NotFoundException()
+      const after = mapLocale(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.LocaleCatalogUpdated,
+        entityType: 'locale_catalog',
+        entityId: code,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async listCurrencies() {
@@ -361,12 +450,22 @@ export class AdminDataService {
     minorUnits: number
     enabled: boolean
   }) {
-    const r = await this.pool.query(
-      `INSERT INTO currency_catalog(code, name, minor_units, enabled) VALUES ($1, $2, $3, $4)
-       RETURNING code, name, minor_units, enabled, created_at`,
-      [body.code, body.name, body.minorUnits, body.enabled],
-    )
-    return mapCurrency(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const r = await client.query(
+        `INSERT INTO currency_catalog(code, name, minor_units, enabled) VALUES ($1, $2, $3, $4)
+         RETURNING code, name, minor_units, enabled, created_at`,
+        [body.code, body.name, body.minorUnits, body.enabled],
+      )
+      const currency = mapCurrency(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.CurrencyCatalogCreated,
+        entityType: 'currency_catalog',
+        entityId: String(currency.code),
+        before: null,
+        after: currency,
+      })
+      return currency
+    })
   }
 
   async patchCurrency(
@@ -386,28 +485,39 @@ export class AdminDataService {
         throw new BadRequestException('currency in use')
       }
     }
-    const sets: string[] = []
-    const params: unknown[] = [upper]
-    if (body.name !== undefined) {
-      params.push(body.name.trim())
-      sets.push(`name = $${params.length}`)
-    }
-    if (body.minorUnits !== undefined) {
-      params.push(body.minorUnits)
-      sets.push(`minor_units = $${params.length}`)
-    }
-    if (body.enabled !== undefined) {
-      params.push(body.enabled)
-      sets.push(`enabled = $${params.length}`)
-    }
-    if (sets.length === 0) throw new BadRequestException('no fields to update')
-    const r = await this.pool.query(
-      `UPDATE currency_catalog SET ${sets.join(', ')} WHERE code = $1
-       RETURNING code, name, minor_units, enabled, created_at`,
-      params,
-    )
-    if (r.rows.length === 0) throw new NotFoundException()
-    return mapCurrency(r.rows[0]!)
+    return this.domainTx.run(async (client) => {
+      const before = await loadCurrency(client, upper)
+      const sets: string[] = []
+      const params: unknown[] = [upper]
+      if (body.name !== undefined) {
+        params.push(body.name.trim())
+        sets.push(`name = $${params.length}`)
+      }
+      if (body.minorUnits !== undefined) {
+        params.push(body.minorUnits)
+        sets.push(`minor_units = $${params.length}`)
+      }
+      if (body.enabled !== undefined) {
+        params.push(body.enabled)
+        sets.push(`enabled = $${params.length}`)
+      }
+      if (sets.length === 0) throw new BadRequestException('no fields to update')
+      const r = await client.query(
+        `UPDATE currency_catalog SET ${sets.join(', ')} WHERE code = $1
+         RETURNING code, name, minor_units, enabled, created_at`,
+        params,
+      )
+      if (r.rows.length === 0) throw new NotFoundException()
+      const after = mapCurrency(r.rows[0]!)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.CurrencyCatalogUpdated,
+        entityType: 'currency_catalog',
+        entityId: upper,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async loadCmsAccess(userId: string) {
@@ -444,54 +554,67 @@ export class AdminDataService {
       permissionOverrides?: Readonly<{ permission: string; effect: 'allow' | 'deny' }>[]
     },
   ) {
-    await this.pool.query('BEGIN')
+    let before: Record<string, unknown> | null = null
     try {
+      before = (await this.loadCmsAccess(userId)) as unknown as Record<string, unknown>
+    } catch (e) {
+      if (!(e instanceof NotFoundException)) throw e
+    }
+
+    if (body.roles !== undefined) {
+      for (const role of body.roles) {
+        if (!CmsRoleIds.includes(role as CmsRoleId)) {
+          throw new BadRequestException(`invalid role: ${role}`)
+        }
+      }
+    }
+
+    return this.domainTx.run(async (client) => {
       if (body.enabled !== undefined) {
-        await this.pool.query(
+        await client.query(
           `INSERT INTO cms_user_access(user_id, enabled, updated_at)
            VALUES ($1, $2, now())
            ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`,
           [userId, body.enabled],
         )
       } else {
-        await this.pool.query(
+        await client.query(
           `INSERT INTO cms_user_access(user_id, enabled, updated_at) VALUES ($1, true, now())
            ON CONFLICT (user_id) DO NOTHING`,
           [userId],
         )
       }
       if (body.roles !== undefined) {
-        for (const role of body.roles) {
-          if (!CmsRoleIds.includes(role as CmsRoleId)) {
-            throw new BadRequestException(`invalid role: ${role}`)
-          }
-        }
-        await this.pool.query(`DELETE FROM cms_user_role WHERE user_id = $1`, [userId])
+        await client.query(`DELETE FROM cms_user_role WHERE user_id = $1`, [userId])
         for (const roleId of body.roles) {
-          await this.pool.query(
+          await client.query(
             `INSERT INTO cms_user_role(user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
             [userId, roleId],
           )
         }
       }
       if (body.permissionOverrides !== undefined) {
-        await this.pool.query(`DELETE FROM cms_user_permission WHERE user_id = $1`, [userId])
+        await client.query(`DELETE FROM cms_user_permission WHERE user_id = $1`, [userId])
         for (const o of body.permissionOverrides) {
           if (!isCmsGrantKey(o.permission)) {
             throw new BadRequestException(`invalid permission: ${o.permission}`)
           }
-          await this.pool.query(
+          await client.query(
             `INSERT INTO cms_user_permission(user_id, permission, effect) VALUES ($1, $2, $3)`,
             [userId, o.permission, o.effect],
           )
         }
       }
-      await this.pool.query('COMMIT')
-    } catch (e) {
-      await this.pool.query('ROLLBACK')
-      throw e
-    }
-    return this.loadCmsAccess(userId)
+      const after = await loadCmsAccessRow(client, userId)
+      await recordAdminAudit(this.audit, client, {
+        action: AuditAction.CmsAccessUpdated,
+        entityType: 'app_user',
+        entityId: userId,
+        before,
+        after,
+      })
+      return after
+    })
   }
 
   async saveDashboardLayout(userId: string, layout: DashboardLayout) {
@@ -500,6 +623,113 @@ export class AdminDataService {
       [userId, JSON.stringify(layout)],
     )
   }
+}
+
+async function insertUser(
+  client: PoolClient,
+  body: { role: string; locale: string; currency: string; dataScope: string },
+) {
+  const r = await client.query(
+    `INSERT INTO app_user(role, locale, currency, data_scope)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, role, locale, currency, data_scope, created_at`,
+    [body.role, body.locale, body.currency, body.dataScope],
+  )
+  return mapUser(r.rows[0]!)
+}
+
+async function loadUser(client: PoolClient, id: string, visible: string[]) {
+  const r = await client.query(
+    `SELECT id, role, locale, currency, data_scope, created_at
+     FROM app_user WHERE id = $1 AND data_scope = ANY($2::text[])`,
+    [id, visible],
+  )
+  if (r.rows.length === 0) throw new NotFoundException()
+  return mapUser(r.rows[0]!)
+}
+
+async function loadVenue(client: PoolClient, id: string, visible: string[]) {
+  const r = await client.query(
+    `SELECT id, owner_user_id, name, timezone, currency, data_scope, created_at
+     FROM venue WHERE id = $1 AND data_scope = ANY($2::text[])`,
+    [id, visible],
+  )
+  if (r.rows.length === 0) throw new NotFoundException()
+  return mapVenue(r.rows[0]!)
+}
+
+async function loadOffer(client: PoolClient, id: string, visible: string[]) {
+  const r = await client.query(
+    `SELECT o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at
+     FROM offer o JOIN venue v ON v.id = o.venue_id
+     WHERE o.id = $1 AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[])`,
+    [id, visible],
+  )
+  if (r.rows.length === 0) throw new NotFoundException()
+  return mapOffer(r.rows[0]!)
+}
+
+async function loadLocale(client: PoolClient, code: string) {
+  const r = await client.query(
+    `SELECT code, name, enabled, created_at FROM locale_catalog WHERE code = $1`,
+    [code],
+  )
+  if (r.rows.length === 0) throw new NotFoundException()
+  return mapLocale(r.rows[0]!)
+}
+
+async function loadCurrency(client: PoolClient, code: string) {
+  const r = await client.query(
+    `SELECT code, name, minor_units, enabled, created_at FROM currency_catalog WHERE code = $1`,
+    [code],
+  )
+  if (r.rows.length === 0) throw new NotFoundException()
+  return mapCurrency(r.rows[0]!)
+}
+
+async function loadCmsAccessRow(client: PoolClient, userId: string) {
+  const access = await client.query<{ enabled: boolean; dashboard_layout: unknown }>(
+    `SELECT enabled, dashboard_layout FROM cms_user_access WHERE user_id = $1`,
+    [userId],
+  )
+  if (access.rows.length === 0) throw new NotFoundException('no cms access record')
+  const roles = await client.query<{ role_id: string }>(
+    `SELECT role_id FROM cms_user_role WHERE user_id = $1 ORDER BY role_id`,
+    [userId],
+  )
+  const overrides = await client.query<{ permission: string; effect: string }>(
+    `SELECT permission, effect FROM cms_user_permission WHERE user_id = $1 ORDER BY permission`,
+    [userId],
+  )
+  return {
+    userId,
+    enabled: access.rows[0]!.enabled,
+    roles: roles.rows.map((r) => r.role_id),
+    permissionOverrides: overrides.rows.map((o) => ({
+      permission: o.permission,
+      effect: o.effect,
+    })),
+    dashboardLayout: access.rows[0]!.dashboard_layout,
+  }
+}
+
+async function recordAdminAudit(
+  audit: AuditService,
+  client: PoolClient,
+  input: {
+    action: string
+    entityType: string
+    entityId: string
+    before: Record<string, unknown> | null
+    after: Record<string, unknown>
+  },
+) {
+  await audit.record(client, audit.resolveContext(), {
+    action: input.action,
+    links: [{ entityType: input.entityType, entityId: input.entityId, linkRole: 'subject' }],
+    before: input.before,
+    after: input.after,
+  })
 }
 
 function mapUser(row: Record<string, unknown>) {

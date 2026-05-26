@@ -13,6 +13,7 @@ export type AdminPolicyName =
   | 'canAdminListCatalogs'
   | 'canAdminWriteCatalogs'
   | 'canManageCmsAccess'
+  | 'canAdminReadAudit'
   | 'canViewDashboard'
 
 export abstract class AuthorizationService {
@@ -31,6 +32,7 @@ export abstract class AuthorizationService {
   abstract canAdminListCatalogs(auth: AuthContext): Promise<boolean>
   abstract canAdminWriteCatalogs(auth: AuthContext): Promise<boolean>
   abstract canManageCmsAccess(auth: AuthContext): Promise<boolean>
+  abstract canAdminReadAudit(auth: AuthContext): Promise<boolean>
   abstract canViewDashboard(auth: AuthContext): Promise<boolean>
   abstract canViewDashboardWidget(auth: AuthContext, widgetId: string): Promise<boolean>
   abstract getAdminCapabilities(auth: AuthContext): Promise<AdminCapabilities>
