@@ -1,39 +1,48 @@
 import { useState } from 'react'
-import { Stack } from 'expo-router'
+import { Stack, router, type Href } from 'expo-router'
 import { Button, TextInput, useNativeState } from '@expo/ui'
 
 import { SolScreen } from '@/components/SolScreen'
 import { SolText } from '@/components/SolText'
 import { apiGet } from '@/lib/api'
+import type { OrderSessionRow } from '@/lib/types'
 
-export default function TabTwoScreen() {
+export default function SessionsTabScreen() {
   const orderSessionIdState = useNativeState('')
-  const [data, setData] = useState<string>('—')
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  async function load() {
+  async function openSession() {
+    const id = orderSessionIdState.value.trim()
+    if (!id) {
+      setError('Enter order session id')
+      return
+    }
     setError(null)
+    setBusy(true)
     try {
-      const res = await apiGet<any>(`/order-sessions/${orderSessionIdState.value}`)
-      setData(JSON.stringify(res))
-    } catch (e: any) {
-      setError(String(e?.message ?? e))
+      await apiGet<OrderSessionRow>(`/order-sessions/${id}`)
+      router.push(`/order/${id}` as Href)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
     }
   }
 
   return (
     <>
       <Stack.Screen options={{ title: 'Sessions' }} />
-      <SolScreen>
+      <SolScreen title="Staff order session">
+        <SolText>Paste or scan the customer order session id (venue staff JWT).</SolText>
         <TextInput
           value={orderSessionIdState}
-          placeholder="orderSessionId (uuid)"
+          placeholder="order session uuid"
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <Button label="Load /order-sessions/:id" onPress={load} />
-        <SolText>{`Response: ${data}`}</SolText>
-        {error ? <SolText textStyle={{ color: '#ef4444' }}>{`Error: ${error}`}</SolText> : null}
+        <Button label="Open session" onPress={openSession} disabled={busy} />
+        {error ? <SolText textStyle={{ color: '#ef4444' }}>{error}</SolText> : null}
       </SolScreen>
     </>
   )

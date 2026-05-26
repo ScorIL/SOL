@@ -97,6 +97,14 @@ Copy the printed token.
 
 JWT storage is **per app**: `sol.jwt.client` vs `sol.jwt.venue` (client and venue do not share the same saved token). Mint separate tokens for `customer` vs `venue_owner` / `venue_staff` when testing both apps.
 
+### Order session (client + venue apps)
+
+1. **Client** (`apps/client`, tab **Order**): load venues → start order → opens `/order/:id` (status, cancel while `created`).
+2. **Venue** (`apps/venue`, tab **Sessions**): paste order session id from customer → **Confirm** or **Cancel** on `/order/:id`.
+3. API sends `x-sol-origin: client_app` / `venue_app` on all requests.
+
+Example: customer JWT → create session; staff JWT with `venue_staff_assignment` for that venue → confirm.
+
 ## Debug auth headers (dev-only)
 
 We have debug auth implemented as guards/middleware, but **HTTP endpoints in this repo are currently JWT-only** (e.g. `/me` requires `Authorization: Bearer ...`).

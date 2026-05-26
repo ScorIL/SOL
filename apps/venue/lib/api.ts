@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './config'
+import { API_BASE_URL, SOL_ORIGIN } from './config'
 import { getJwt } from './auth'
 
 export class ApiError extends Error {
@@ -15,21 +15,25 @@ function requestId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `req-${Date.now()}`
 }
 
-function traceHeaders(): Record<string, string> {
-  return { 'x-request-id': requestId() }
+function baseHeaders(jwt: string | null, withJson: boolean): Record<string, string> {
+  return {
+    'x-request-id': requestId(),
+    'x-sol-origin': SOL_ORIGIN,
+    ...(jwt ? { authorization: `Bearer ${jwt}` } : {}),
+    ...(withJson ? { 'content-type': 'application/json' } : {}),
+  }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
   const jwt = await getJwt()
   const url = `${API_BASE_URL}${path}`
 
   let res: Response
   try {
     res = await fetch(url, {
-      headers: {
-        ...traceHeaders(),
-        ...(jwt ? { authorization: `Bearer ${jwt}` } : {}),
-      },
+      method,
+      headers: baseHeaders(jwt, body !== undefined),
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
   } catch (e: unknown) {
     const hint =
@@ -40,8 +44,16 @@ export async function apiGet<T>(path: string): Promise<T> {
 
   const text = await res.text()
   if (!res.ok) {
-    throw new ApiError(`GET ${path} failed`, res.status, text)
+    throw new ApiError(`${method} ${path} failed`, res.status, text)
   }
 
   return text ? (JSON.parse(text) as T) : (null as T)
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return apiRequest<T>('GET', path)
+}
+
+export function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  return apiRequest<T>('POST', path, body)
 }

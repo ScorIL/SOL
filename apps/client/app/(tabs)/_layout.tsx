@@ -19,8 +19,8 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf="antenna.radiowaves.left.and.right" md="wifi" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="two">
-        <NativeTabs.Trigger.Label>Venue</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="building.2" md="store" />
+        <NativeTabs.Trigger.Label>Order</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="cart" md="shopping_cart" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">
         <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
