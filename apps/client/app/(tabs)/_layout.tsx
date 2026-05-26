@@ -1,68 +1,31 @@
-import React from 'react'
-import FontAwesome from '@expo/vector-icons/FontAwesome'
-import { Link, Tabs } from 'expo-router'
-import { Pressable } from 'react-native'
+import { NativeTabs } from 'expo-router/unstable-native-tabs'
 
 import Colors from '@/constants/Colors'
 import { useColorScheme } from '@/components/useColorScheme'
-import { useClientOnlyValue } from '@/components/useClientOnlyValue'
-
-// You can explore the built-in icon families and icons on the web at https://icons.expo.fyi/
-function TabBarIcon(
-  props: Pick<React.ComponentProps<typeof FontAwesome>, 'name' | 'color'> & {
-    name: React.ComponentProps<typeof FontAwesome>['name']
-  },
-) {
-  return <FontAwesome size={28} style={{ marginBottom: -3 }} {...props} />
-}
 
 export default function TabLayout() {
   const colorScheme = useColorScheme()
+  const tint = Colors[colorScheme].tint
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
-      }}
+    <NativeTabs
+      tintColor={tint}
+      minimizeBehavior="onScrollDown"
+      sidebarAdaptable
+      blurEffect="systemMaterial"
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Tab One',
-          tabBarIcon: ({ color }) => <TabBarIcon name="code" color={color} />,
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable>
-                {({ pressed }) => (
-                  <FontAwesome
-                    name="info-circle"
-                    size={25}
-                    color={Colors[colorScheme].text}
-                    style={{ marginRight: 15, opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="two"
-        options={{
-          title: 'Tab Two',
-          tabBarIcon: ({ color }) => <TabBarIcon name="code" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="account"
-        options={{
-          title: 'Account',
-          tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
-        }}
-      />
-    </Tabs>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>API</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="antenna.radiowaves.left.and.right" md="wifi" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="two">
+        <NativeTabs.Trigger.Label>Venue</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="building.2" md="store" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="account">
+        <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="person.circle" md="person" />
+      </NativeTabs.Trigger>
+    </NativeTabs>
   )
 }

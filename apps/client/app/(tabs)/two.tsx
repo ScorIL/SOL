@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { StyleSheet, TextInput } from 'react-native'
+import { Stack } from 'expo-router'
+import { Button, TextInput, useNativeState } from '@expo/ui'
 
-import { Text, View } from '@/components/Themed'
+import { SolScreen } from '@/components/SolScreen'
+import { SolText } from '@/components/SolText'
 import { apiGet } from '@/lib/api'
-import type { VenueId } from '@sol/shared'
 
 export default function TabTwoScreen() {
-  const [venueId, setVenueId] = useState<string>('')
+  const venueIdState = useNativeState('')
   const [data, setData] = useState<string>('—')
   const [error, setError] = useState<string | null>(null)
 
   async function load() {
     setError(null)
     try {
-      const res = await apiGet<any>(`/venues/${venueId}`)
+      const res = await apiGet<any>(`/venues/${venueIdState.value}`)
       setData(JSON.stringify(res))
     } catch (e: any) {
       setError(String(e?.message ?? e))
@@ -21,55 +22,19 @@ export default function TabTwoScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Venue lookup</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <TextInput
-        value={venueId}
-        onChangeText={setVenueId}
-        placeholder="venueId (uuid)"
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.input}
-      />
-      <Text onPress={load} style={styles.button}>
-        Load /venues/:venueId
-      </Text>
-      <Text>Response: {data}</Text>
-      {error ? <Text style={styles.error}>Error: {error}</Text> : null}
-    </View>
+    <>
+      <Stack.Screen options={{ title: 'Venue' }} />
+      <SolScreen>
+        <TextInput
+          value={venueIdState}
+          placeholder="venueId (uuid)"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Button label="Load /venues/:venueId" onPress={load} />
+        <SolText>{`Response: ${data}`}</SolText>
+        {error ? <SolText textStyle={{ color: '#ef4444' }}>{`Error: ${error}`}</SolText> : null}
+      </SolScreen>
+    </>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
-  },
-  input: {
-    width: '80%',
-    borderWidth: 1,
-    borderColor: '#999',
-    borderRadius: 8,
-    padding: 10,
-  },
-  button: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#16a34a',
-    color: 'white',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  error: { color: '#ef4444' },
-})

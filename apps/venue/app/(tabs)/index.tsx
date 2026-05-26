@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { Stack, router } from 'expo-router'
+import { Button } from '@expo/ui'
 
-import { Text, View } from '@/components/Themed'
+import { SolScreen } from '@/components/SolScreen'
+import { SolText } from '@/components/SolText'
 import { apiGet } from '@/lib/api'
 
 export default function TabOneScreen() {
@@ -30,52 +32,22 @@ export default function TabOneScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>API</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <Text onPress={load} style={styles.button}>
-        Load /health
-      </Text>
-      <Text>Response: {health}</Text>
-      <Text onPress={loadMe} style={styles.buttonSecondary}>
-        Load /me (JWT)
-      </Text>
-      <Text>Me: {me}</Text>
-      {error ? <Text style={styles.error}>Error: {error}</Text> : null}
-    </View>
+    <>
+      <Stack.Screen
+        options={{
+          title: 'API',
+          headerRight: () => (
+            <Button label="Info" variant="text" onPress={() => router.push('/modal')} />
+          ),
+        }}
+      />
+      <SolScreen>
+        <Button label="Load /health" onPress={load} />
+        <Button label="Load /me (JWT)" variant="outlined" onPress={loadMe} />
+        <SolText>{`Response: ${health}`}</SolText>
+        <SolText>{`Me: ${me}`}</SolText>
+        {error ? <SolText textStyle={{ color: '#ef4444' }}>{`Error: ${error}`}</SolText> : null}
+      </SolScreen>
+    </>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
-  },
-  button: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#2563eb',
-    color: 'white',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  buttonSecondary: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#0f172a',
-    color: 'white',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  error: { color: '#ef4444' },
-})
