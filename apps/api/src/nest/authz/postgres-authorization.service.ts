@@ -1,17 +1,41 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { Pool } from 'pg'
+import {
+  DashboardWidgetCatalog,
+  type AdminCapabilities,
+  widgetRequiredGrants,
+} from '@sol/shared'
 import { DataScopePolicyService } from '../features/data-scope-policy.service'
 import { PG_POOL } from '../tokens'
 import type { AuthContext, ParsedRoom } from './authz.types'
 import { AuthorizationService } from './authorization.service'
+import { hasAllGrants, hasGrant, resolveCmsGrants } from './cms-grants'
 
 @Injectable()
 export class PostgresAuthorizationService extends AuthorizationService {
+  private grantCache = new Map<string, { at: number; grants: Set<string> | null }>()
+  private static CACHE_MS = 30_000
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
   ) {
     super()
+  }
+
+  private async grantsFor(auth: AuthContext): Promise<Set<string> | null> {
+    const now = Date.now()
+    const cached = this.grantCache.get(auth.userId)
+    if (cached && now - cached.at < PostgresAuthorizationService.CACHE_MS) {
+      return cached.grants
+    }
+    const grants = await resolveCmsGrants(this.pool, auth.userId)
+    this.grantCache.set(auth.userId, { at: now, grants })
+    return grants
+  }
+
+  invalidateCmsGrantCache(userId: string) {
+    this.grantCache.delete(userId)
   }
 
   async canJoinRoom(auth: AuthContext, room: ParsedRoom): Promise<boolean> {
@@ -84,5 +108,109 @@ export class PostgresAuthorizationService extends AuthorizationService {
 
     if (!row.venue_id) return false
     return await this.canAccessVenue(auth, row.venue_id)
+  }
+
+  async canAccessCms(auth: AuthContext): Promise<boolean> {
+    const grants = await this.grantsFor(auth)
+    return grants !== null
+  }
+
+  async canAdminListUsers(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'users:read')
+  }
+
+  async canAdminWriteUsers(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'users:write')
+  }
+
+  async canAdminListVenues(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'venues:read')
+  }
+
+  async canAdminWriteVenues(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'venues:write')
+  }
+
+  async canAdminListOffers(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'offers:read')
+  }
+
+  async canAdminWriteOffers(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'offers:write')
+  }
+
+  async canAdminPublishOffer(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'offers:publish')
+  }
+
+  async canAdminListCatalogs(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'catalog:read')
+  }
+
+  async canAdminWriteCatalogs(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'catalog:write')
+  }
+
+  async canManageCmsAccess(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'cms:access:manage')
+  }
+
+  async canViewDashboard(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'dashboard:read')
+  }
+
+  async canViewDashboardWidget(auth: AuthContext, widgetId: string): Promise<boolean> {
+    if (!(await this.canViewDashboard(auth))) return false
+    const required = widgetRequiredGrants(widgetId)
+    if (required.length === 0) return false
+    return hasAllGrants(await this.grantsFor(auth), required)
+  }
+
+  async getAdminCapabilities(auth: AuthContext): Promise<AdminCapabilities> {
+    const [
+      cmsAccess,
+      dashboard,
+      listUsers,
+      writeUsers,
+      listVenues,
+      writeVenues,
+      listOffers,
+      writeOffers,
+      publishOffer,
+      listCatalogs,
+      writeCatalogs,
+      cmsAccessManage,
+    ] = await Promise.all([
+      this.canAccessCms(auth),
+      this.canViewDashboard(auth),
+      this.canAdminListUsers(auth),
+      this.canAdminWriteUsers(auth),
+      this.canAdminListVenues(auth),
+      this.canAdminWriteVenues(auth),
+      this.canAdminListOffers(auth),
+      this.canAdminWriteOffers(auth),
+      this.canAdminPublishOffer(auth),
+      this.canAdminListCatalogs(auth),
+      this.canAdminWriteCatalogs(auth),
+      this.canManageCmsAccess(auth),
+    ])
+
+    const allowedWidgetIds: string[] = []
+    for (const w of DashboardWidgetCatalog) {
+      if (await this.canViewDashboardWidget(auth, w.id)) {
+        allowedWidgetIds.push(w.id)
+      }
+    }
+
+    return {
+      cmsAccess,
+      dashboard,
+      users: { list: listUsers, write: writeUsers },
+      venues: { list: listVenues, write: writeVenues },
+      offers: { list: listOffers, write: writeOffers, publish: publishOffer },
+      catalogs: { list: listCatalogs, write: writeCatalogs },
+      cmsAccessManage,
+      allowedWidgetIds,
+    }
   }
 }

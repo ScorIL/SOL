@@ -13,6 +13,9 @@ async function bootstrap() {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   })
 
+  // Expo web / dev clients call the API from another origin (Metro port).
+  app.enableCors({ origin: true, credentials: true })
+
   // Capture raw request body for request-signature verification.
   app.use(
     express.json({

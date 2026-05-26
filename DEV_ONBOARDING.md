@@ -15,7 +15,10 @@ From repo root:
 
 ```bash
 yarn install
+yarn setup:hooks
 ```
+
+`setup:hooks` enables the git pre-commit check for domain writes + audit (see `.cursor/rules/domain-audit.mdc`).
 
 ## 2) Start Postgres + Redis
 
@@ -241,7 +244,34 @@ Admin read API (moderator JWT):
 
 See [`apps/api/src/nest/audit/README.md`](apps/api/src/nest/audit/README.md).
 
-## 10) One-shot realtime demo (optional)
+## 10) CMS platform admin (port 8280)
+
+```bash
+yarn workspace cms dev
+```
+
+Open http://localhost:8280 — login with a dev JWT for a user that has CMS access.
+
+**CMS access is separate from `app_user.role`.** Mint identity JWT, then grant CMS in DB:
+
+```bash
+yarn workspace @sol/api mint:jwt --userId <uuid> --role customer
+```
+
+```bash
+docker exec -i api-postgres-1 psql -U postgres -d sol_test <<'SQL'
+INSERT INTO cms_user_access(user_id, enabled) VALUES ('<uuid>', true)
+ON CONFLICT (user_id) DO UPDATE SET enabled = true;
+INSERT INTO cms_user_role(user_id, role_id) VALUES ('<uuid>', 'dev_admin')
+ON CONFLICT DO NOTHING;
+SQL
+```
+
+Roles: `reader` (read-only), `support` (+ writes), `dev_admin` (full + CMS access editor).
+
+Authorization: `AuthorizationService` policy methods — see [docs/CMS.md](docs/CMS.md).
+
+## 11) One-shot realtime demo (optional)
 
 This script validates end-to-end: DB → ledger+outbox → BullMQ worker → socket.io signal.
 

@@ -23,6 +23,7 @@ import { FeatureFlagsModule } from './features/feature-flags.module'
 import { AuditModule } from './audit/audit.module'
 import { RequestLoggingInterceptor } from './request-logging.interceptor'
 import { ModeratorGuard } from './authz/moderator.guard'
+import { AdminModule } from './admin/admin.module'
 import { DomainTxModule } from './domain/domain-tx.module'
 
 @Module({
@@ -41,6 +42,7 @@ import { DomainTxModule } from './domain/domain-tx.module'
     OutboxModule,
     FeatureFlagsModule,
     AuditModule,
+    AdminModule,
     DomainTxModule,
   ],
   controllers: [

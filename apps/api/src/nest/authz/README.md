@@ -11,7 +11,9 @@ All permission checks must go through `AuthorizationService` so we can:
 
 ## What belongs here
 
-- Policy checks like `canJoinRoom`, `canReadOrder`, `canManageVenue`
+- Policy checks like `canJoinRoom`, `canAccessVenue`, `canAccessOrderSession`
+- **Platform admin (CMS):** `canAccessCms`, `canAdminListUsers`, `canAdminWriteUsers`, …, `canViewDashboardWidget`, `getAdminCapabilities`
+- CMS RBAC storage: `cms_role`, `cms_user_role`, `cms_user_permission` — resolved inside `PostgresAuthorizationService` (`cms-grants.ts`), not a separate permission service
 - Implementations:
   - `PostgresAuthorizationService` (MVP)
   - future: `OpenFgaAuthorizationService`
