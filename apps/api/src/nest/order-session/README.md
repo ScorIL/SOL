@@ -6,16 +6,17 @@ HTTP handlers for order-session resources.
 
 ## Current scope
 
-- Read order session by id (`GET /order-sessions/:orderSessionId`)
-- Guarded by:
-  - `DebugAuthGuard`
-  - `OrderSessionAccessGuard` (customer self or venue owner/staff)
+- `POST /order-sessions` — customer creates session for a venue (`venueId`)
+- `GET /order-sessions/:orderSessionId` — customer or venue staff/owner
+- `POST /order-sessions/:id/confirm` — venue staff/owner (`created` → `confirmed`)
+- `POST /order-sessions/:id/cancel` — customer (own) or venue staff (`created` → `cancelled`)
+- Writes use `DomainTxService` + `AuditService` + `event_outbox` (`order_session_updated`)
 
 ## Out of scope
 
-- Create/update order-session lifecycle transitions
-- Staff confirmation/redeem actions
-- Snapshot projection logic (realtime handles delivery only)
+- QR signing / deeplink payload
+- Offer line items and pricing on session
+- Wallet settlement on confirm
 
 ## Rules
 

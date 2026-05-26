@@ -1,32 +1,54 @@
-import { Controller, Get, Inject, Param, Req, UseGuards } from '@nestjs/common'
-import type { Pool } from 'pg'
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common'
 import type { Request } from 'express'
-import { DataScopePolicyService } from '../features/data-scope-policy.service'
-import { PG_POOL } from '../tokens'
 import { JwtAuthGuard } from '../authn/jwt-http.guard'
 import type { AuthContext } from '../authz/authz.types'
 import { OrderSessionAccessGuard } from '../authz/authz-http.guards'
+import { OrderSessionService } from './order-session.service'
 
 @Controller('/order-sessions')
 @UseGuards(JwtAuthGuard)
 export class OrderSessionController {
-  constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
-  ) {}
+  constructor(@Inject(OrderSessionService) private readonly orders: OrderSessionService) {}
+
+  @Post()
+  async create(@Req() req: Request, @Body() body: { venueId?: string }) {
+    const venueId = body.venueId?.trim()
+    if (!venueId) throw new BadRequestException('venueId required')
+    const auth = req.auth as AuthContext
+    return this.orders.create(auth, venueId)
+  }
 
   @Get('/:orderSessionId')
   @UseGuards(OrderSessionAccessGuard)
   async getOrderSession(@Req() req: Request, @Param('orderSessionId') orderSessionId: string) {
     const auth = req.auth as AuthContext
-    const visible = this.dataScopePolicy.visibleRowScopes(auth)
-    const res = await this.pool.query(
-      `SELECT id, customer_user_id, venue_id, status, currency, created_at, updated_at, data_scope
-       FROM order_session
-       WHERE id = $1 AND data_scope = ANY($2::text[])
-       LIMIT 1`,
-      [orderSessionId, visible],
-    )
-    return res.rows[0] ?? null
+    const row = await this.orders.getById(auth, orderSessionId)
+    if (!row) throw new NotFoundException()
+    return row
+  }
+
+  @Post('/:orderSessionId/confirm')
+  @UseGuards(OrderSessionAccessGuard)
+  async confirm(@Req() req: Request, @Param('orderSessionId') orderSessionId: string) {
+    const auth = req.auth as AuthContext
+    return this.orders.confirm(auth, orderSessionId)
+  }
+
+  @Post('/:orderSessionId/cancel')
+  @UseGuards(OrderSessionAccessGuard)
+  async cancel(@Req() req: Request, @Param('orderSessionId') orderSessionId: string) {
+    const auth = req.auth as AuthContext
+    return this.orders.cancel(auth, orderSessionId)
   }
 }

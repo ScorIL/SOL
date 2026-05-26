@@ -111,6 +111,30 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
       return
     }
 
+    if (type === 'order_session_updated') {
+      const orderSessionId = payload?.orderSessionId
+      const venueId = payload?.venueId
+      const customerUserId = payload?.customerUserId
+      const status = payload?.status
+      if (typeof orderSessionId !== 'string' || orderSessionId.length === 0) return
+
+      const snapshot = {
+        orderSessionId,
+        venueId,
+        customerUserId,
+        status,
+      }
+
+      if (typeof customerUserId === 'string' && customerUserId.length > 0) {
+        this.realtime.emitSignalToUser(customerUserId, { type: 'order_session_updated' })
+      }
+      if (typeof venueId === 'string' && venueId.length > 0) {
+        this.realtime.emitSignalToVenue(venueId, { type: 'order_session_updated' })
+      }
+      this.realtime.emitOrderSessionSnapshot(orderSessionId, snapshot)
+      return
+    }
+
     throw new Error(`Unhandled outbox event type: ${type}`)
   }
 }

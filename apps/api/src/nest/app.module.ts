@@ -10,7 +10,7 @@ import { LedgerModule } from './ledger/ledger.module'
 import { RealtimeModule } from './realtime/realtime.module'
 import { AuthzModule } from './authz/authz.module'
 import { VenueController } from './venue/venue.controller'
-import { OrderSessionController } from './order-session/order-session.controller'
+import { OrderSessionModule } from './order-session/order-session.module'
 import { DebugAuthGuard } from './authn/debug-auth.guard'
 import { JwtAuthGuard } from './authn/jwt-http.guard'
 import { OrderSessionAccessGuard, VenueAccessGuard } from './authz/authz-http.guards'
@@ -44,12 +44,12 @@ import { DomainTxModule } from './domain/domain-tx.module'
     AuditModule,
     AdminModule,
     DomainTxModule,
+    OrderSessionModule,
   ],
   controllers: [
     HealthController,
     DebugController,
     VenueController,
-    OrderSessionController,
     MeController,
     InternalController,
   ],
