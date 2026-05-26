@@ -4,11 +4,12 @@ import { PG_POOL } from '../tokens'
 import { LedgerService } from '../../ledger/ledger.service'
 import { InfraModule } from '../infra.module'
 import { AuditModule } from '../audit/audit.module'
+import { DomainTxModule } from '../domain/domain-tx.module'
 import { AuditService } from '../audit/audit.service'
 import { createLedgerAuditWriter } from '../audit/ledger-audit.adapter'
 
 @Module({
-  imports: [InfraModule, AuditModule],
+  imports: [InfraModule, AuditModule, DomainTxModule],
   providers: [
     {
       provide: LedgerService,

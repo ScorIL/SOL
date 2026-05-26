@@ -59,6 +59,23 @@ export class LedgerService {
     idempotencyKey: string
     auditContext?: LedgerAuditContext
   }): Promise<{ ledger: LedgerEntry; outbox: OutboxEvent }> {
+    return withTx(this.pool, (client) => this.creditBonusInTx(client, params))
+  }
+
+  /**
+   * Same as creditBonus but uses an existing transaction (e.g. DomainTxService).
+   * ROLLBACK of the outer transaction removes ledger, outbox, and audit rows.
+   */
+  async creditBonusInTx(
+    client: PoolClient,
+    params: {
+      userId: string
+      currency: string
+      amountMinor: number
+      idempotencyKey: string
+      auditContext?: LedgerAuditContext
+    },
+  ): Promise<{ ledger: LedgerEntry; outbox: OutboxEvent }> {
     const { userId, currency, amountMinor, idempotencyKey, auditContext } = params
 
     if (!Number.isInteger(amountMinor)) throw new Error('amountMinor must be integer')
@@ -66,73 +83,74 @@ export class LedgerService {
 
     const ctx = this.audit?.resolveContext(auditContext)
 
-    return withTx(this.pool, async (c) => {
-      const ledgerRes = await c.query<LedgerEntry>(
-        `
-          INSERT INTO wallet_ledger(user_id, type, currency, amount_minor, idempotency_key)
-          VALUES ($1, 'bonus_credit', $2, $3, $4)
-          ON CONFLICT (user_id, idempotency_key) DO NOTHING
-          RETURNING *
-        `,
-        [userId, currency, amountMinor, idempotencyKey],
+    const ledgerRes = await client.query<LedgerEntry>(
+      `
+        INSERT INTO wallet_ledger(user_id, type, currency, amount_minor, idempotency_key)
+        VALUES ($1, 'bonus_credit', $2, $3, $4)
+        ON CONFLICT (user_id, idempotency_key) DO NOTHING
+        RETURNING *
+      `,
+      [userId, currency, amountMinor, idempotencyKey],
+    )
+
+    const isNewLedger = ledgerRes.rows.length > 0
+    let ledger = ledgerRes.rows[0]
+    if (!ledger) {
+      const existing = await client.query<LedgerEntry>(
+        `SELECT * FROM wallet_ledger WHERE user_id = $1 AND idempotency_key = $2 LIMIT 1`,
+        [userId, idempotencyKey],
       )
+      ledger = existing.rows[0]
+      if (!ledger) throw new Error('Idempotency conflict but existing row not found')
+    }
 
-      const isNewLedger = ledgerRes.rows.length > 0
-      let ledger = ledgerRes.rows[0]
-      if (!ledger) {
-        const existing = await c.query<LedgerEntry>(
-          `SELECT * FROM wallet_ledger WHERE user_id = $1 AND idempotency_key = $2 LIMIT 1`,
-          [userId, idempotencyKey],
-        )
-        ledger = existing.rows[0]
-        if (!ledger) throw new Error('Idempotency conflict but existing row not found')
-      }
+    const traceId = ctx?.traceId
+    const dedupeKey = `wallet_ledger_posted:${ledger.id}`
+    const payload = {
+      ledgerId: ledger.id,
+      userId: ledger.user_id,
+      ...(traceId ? { traceId } : {}),
+    }
 
-      const traceId = ctx?.traceId
-      const dedupeKey = `wallet_ledger_posted:${ledger.id}`
-      const payload = {
-        ledgerId: ledger.id,
+    const outboxRes = await client.query<OutboxEvent>(
+      `
+        INSERT INTO event_outbox(type, payload, dedupe_key)
+        VALUES ('wallet_ledger_posted', $1::jsonb, $2)
+        ON CONFLICT (dedupe_key) DO NOTHING
+        RETURNING *
+      `,
+      [JSON.stringify(payload), dedupeKey],
+    )
+
+    let outbox = outboxRes.rows[0]
+    if (!outbox) {
+      const existing = await client.query<OutboxEvent>(
+        `SELECT * FROM event_outbox WHERE dedupe_key = $1 LIMIT 1`,
+        [dedupeKey],
+      )
+      outbox = existing.rows[0]
+      if (!outbox) throw new Error('Outbox dedupe conflict but existing row not found')
+    }
+
+    if (isNewLedger && this.audit && ctx) {
+      const snapshot = {
+        type: ledger.type,
+        currency: ledger.currency,
+        amountMinor: ledger.amount_minor,
         userId: ledger.user_id,
-        ...(traceId ? { traceId } : {}),
       }
+      await this.audit.record(client, ctx, {
+        action: AuditAction.WalletLedgerPosted,
+        links: [
+          { entityType: 'app_user', entityId: ledger.user_id, linkRole: 'subject' },
+          { entityType: 'wallet_ledger', entityId: ledger.id, linkRole: 'subject' },
+        ],
+        payload: { ledgerId: ledger.id },
+        before: null,
+        after: snapshot,
+      })
+    }
 
-      const outboxRes = await c.query<OutboxEvent>(
-        `
-          INSERT INTO event_outbox(type, payload, dedupe_key)
-          VALUES ('wallet_ledger_posted', $1::jsonb, $2)
-          ON CONFLICT (dedupe_key) DO NOTHING
-          RETURNING *
-        `,
-        [JSON.stringify(payload), dedupeKey],
-      )
-
-      let outbox = outboxRes.rows[0]
-      if (!outbox) {
-        const existing = await c.query<OutboxEvent>(
-          `SELECT * FROM event_outbox WHERE dedupe_key = $1 LIMIT 1`,
-          [dedupeKey],
-        )
-        outbox = existing.rows[0]
-        if (!outbox) throw new Error('Outbox dedupe conflict but existing row not found')
-      }
-
-      if (isNewLedger && this.audit && ctx) {
-        await this.audit.record(c, ctx, {
-          action: AuditAction.WalletLedgerPosted,
-          links: [
-            { entityType: 'app_user', entityId: ledger.user_id, linkRole: 'subject' },
-            { entityType: 'wallet_ledger', entityId: ledger.id, linkRole: 'subject' },
-          ],
-          payload: {
-            ledgerId: ledger.id,
-            currency: ledger.currency,
-            amountMinor: ledger.amount_minor,
-            type: ledger.type,
-          },
-        })
-      }
-
-      return { ledger, outbox }
-    })
+    return { ledger, outbox }
   }
 }

@@ -12,6 +12,14 @@ export type AuditRecordInput = Readonly<{
   links: AuditLinkInput[]
   payload?: Record<string, unknown>
   summary?: string
+  /**
+   * Delta-only field snapshots (stored as payload.old_data / payload.new_data).
+   * Pass `before`/`after` full records — only changed keys are persisted.
+   */
+  oldData?: Record<string, unknown> | null
+  newData?: Record<string, unknown> | null
+  before?: Record<string, unknown> | null
+  after?: Record<string, unknown> | null
 }>
 
 export type SystemContext = Readonly<{

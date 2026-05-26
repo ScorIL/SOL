@@ -10,6 +10,13 @@ import type {
   EntityAuditLinkRow,
 } from './audit.types'
 import { resolveAuditActor, systemContext } from './audit.types'
+import {
+  buildDataDelta,
+  extractAuditMeta,
+  parseAuditChanges,
+  parseAuditDataDelta,
+  type AuditChange,
+} from './audit-diff'
 
 export type AuditEventDto = Readonly<{
   id: string
@@ -17,7 +24,12 @@ export type AuditEventDto = Readonly<{
   traceId: string
   action: string
   summary: string | null
+  /** Meta only (ledgerId, …) — delta lives in oldData/newData. */
   payload: Record<string, unknown>
+  oldData: Record<string, unknown>
+  newData: Record<string, unknown>
+  /** Derived at read time for CMS diff UI. */
+  changes: AuditChange[]
   actor: Readonly<{ userId: string; role: string }> | null
   origin: string
   callerId: string | null
@@ -41,7 +53,25 @@ export class AuditService {
     if (input.links.length === 0) throw new BadRequestException('audit links required')
 
     const actor = resolveAuditActor(ctx)
-    const payload = input.payload ?? {}
+    const meta = extractAuditMeta(input.payload ?? {})
+
+    const hasExplicitDelta = input.oldData !== undefined || input.newData !== undefined
+    const hasBeforeAfter = input.before !== undefined || input.after !== undefined
+
+    let old_data: Record<string, unknown> = {}
+    let new_data: Record<string, unknown> = {}
+
+    if (hasExplicitDelta) {
+      old_data = input.oldData ?? {}
+      new_data = input.newData ?? {}
+    } else if (hasBeforeAfter) {
+      ;({ old_data, new_data } = buildDataDelta(input.before ?? null, input.after ?? null))
+    }
+
+    const payload =
+      Object.keys(old_data).length > 0 || Object.keys(new_data).length > 0
+        ? { ...meta, old_data, new_data }
+        : meta
 
     const eventRes = await client.query<EntityAuditEventRow>(
       `
@@ -145,26 +175,32 @@ export class AuditService {
       linksByEvent.set(link.event_id, list)
     }
 
-    return rows.map((row) => ({
-      id: row.id,
-      occurredAt: row.occurred_at,
-      traceId: row.trace_id,
-      action: row.action,
-      summary: row.summary,
-      payload: row.payload ?? {},
-      actor:
-        row.actor_user_id && row.actor_role
-          ? { userId: row.actor_user_id, role: row.actor_role }
-          : row.actor_user_id
-            ? { userId: row.actor_user_id, role: row.actor_role ?? 'unknown' }
-            : null,
-      origin: row.origin,
-      callerId: row.caller_id,
-      links: (linksByEvent.get(row.id) ?? []).map((l) => ({
-        entityType: l.entity_type,
-        entityId: l.entity_id,
-        linkRole: l.link_role,
-      })),
-    }))
+    return rows.map((row) => {
+      const { old_data, new_data } = parseAuditDataDelta(row.payload)
+      return {
+        id: row.id,
+        occurredAt: row.occurred_at,
+        traceId: row.trace_id,
+        action: row.action,
+        summary: row.summary,
+        payload: extractAuditMeta(row.payload),
+        oldData: old_data,
+        newData: new_data,
+        changes: parseAuditChanges(row.payload),
+        actor:
+          row.actor_user_id && row.actor_role
+            ? { userId: row.actor_user_id, role: row.actor_role }
+            : row.actor_user_id
+              ? { userId: row.actor_user_id, role: row.actor_role ?? 'unknown' }
+              : null,
+        origin: row.origin,
+        callerId: row.caller_id,
+        links: (linksByEvent.get(row.id) ?? []).map((l) => ({
+          entityType: l.entity_type,
+          entityId: l.entity_id,
+          linkRole: l.link_role,
+        })),
+      }
+    })
   }
 }

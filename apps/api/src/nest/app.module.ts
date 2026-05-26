@@ -23,6 +23,7 @@ import { FeatureFlagsModule } from './features/feature-flags.module'
 import { AuditModule } from './audit/audit.module'
 import { RequestLoggingInterceptor } from './request-logging.interceptor'
 import { ModeratorGuard } from './authz/moderator.guard'
+import { DomainTxModule } from './domain/domain-tx.module'
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ModeratorGuard } from './authz/moderator.guard'
     OutboxModule,
     FeatureFlagsModule,
     AuditModule,
+    DomainTxModule,
   ],
   controllers: [
     HealthController,

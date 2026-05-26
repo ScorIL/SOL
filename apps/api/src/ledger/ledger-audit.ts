@@ -22,6 +22,8 @@ export type EntityAuditWriter = Readonly<{
       links: LedgerAuditLink[]
       payload?: Record<string, unknown>
       summary?: string
+      before?: Record<string, unknown> | null
+      after?: Record<string, unknown> | null
     }>,
   ): Promise<{ id: string }>
   resolveContext(explicit?: LedgerAuditContext): LedgerAuditContext

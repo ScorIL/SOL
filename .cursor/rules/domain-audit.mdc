@@ -1,0 +1,61 @@
+---
+description: Domain mutations must use DomainTx + AuditService; no SQL writes in controllers
+globs: apps/api/src/**/*.ts
+alwaysApply: false
+---
+
+# Domain writes & entity audit
+
+## Single write path
+
+- **Controllers** (`*controller.ts`): HTTP only — no `INSERT`/`UPDATE`/`DELETE`, no `pool.query` mutations.
+- **Domain services** (`*service.ts`, `ledger/`): all business mutations.
+- **Transactions**: use `DomainTxService.run()` or pass `PoolClient` from an outer `DomainTx` — do not open nested `BEGIN`/`COMMIT` inside a method that may run inside an existing transaction.
+
+## Audit on every meaningful mutation
+
+In the **same DB transaction** as the domain write:
+
+```typescript
+await domainTx.run(async (client) => {
+  const before = await loadOffer(client, id)
+  await updateOffer(client, id, patch)
+  const after = await loadOffer(client, id)
+  await audit.record(client, ctx, {
+    action: AuditAction.OfferPublished,
+    links: [{ entityType: 'offer', entityId: id, linkRole: 'subject' }],
+    before,
+    after,
+  })
+})
+```
+
+Rules:
+
+- Use `AuditAction.*` constants — not free-form strings.
+- Store delta as `old_data` / `new_data` (via `before`/`after` on `record`) — only changed keys.
+- Include `links[]` so CMS can build entity timelines.
+- **No Postgres triggers** for audit.
+
+## Dry-run / rollback (no audit persisted)
+
+Use `domainTx.runRollback()` or `domainTx.run(fn, { rollback: true })` to execute domain + audit logic and **ROLLBACK** — nothing is written (audit included, same transaction).
+
+Do not write audit outside the transaction “just in case”.
+
+## Exemptions
+
+Add `// audit:exempt <reason>` only for:
+
+- outbox worker housekeeping (`markPublished`, `markFailed`)
+- migrations, seeds, tests
+
+Pre-commit hook enforces this pattern on staged API domain files.
+
+## Do not
+
+- Audit SELECT / health / list endpoints
+- Duplicate full entity in `old_data`/`new_data` (delta only)
+- Store `changes[]` in Postgres (computed at API read time)
+
+See [`apps/api/src/nest/audit/README.md`](../apps/api/src/nest/audit/README.md).

@@ -12,7 +12,8 @@
     "lint": "yarn workspaces foreach -Apt run lint",
     "format": "prettier -w .",
     "format:check": "prettier -c .",
-    "test": "yarn workspaces foreach -Apt run test"
+    "test": "yarn workspaces foreach -Apt run test",
+    "setup:hooks": "git config core.hooksPath .githooks && chmod +x .githooks/pre-commit scripts/check-domain-audit-policy.sh"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

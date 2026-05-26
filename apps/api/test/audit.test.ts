@@ -79,6 +79,20 @@ describe('entity audit', () => {
     expect(byTrace).toHaveLength(1)
     expect(byTrace[0].action).toBe(AuditAction.WalletLedgerPosted)
     expect(byTrace[0].traceId).toBe(traceId)
+    expect(byTrace[0].changes.length).toBeGreaterThan(0)
+    expect(byTrace[0].changes.some((c) => c.field === 'amountMinor' && c.op === 'add')).toBe(true)
+
+    const row = await pool.query<{ payload: Record<string, unknown> }>(
+      `SELECT payload FROM entity_audit_event WHERE trace_id = $1 LIMIT 1`,
+      [traceId],
+    )
+    expect(row.rows[0].payload.old_data).toEqual({})
+    expect(row.rows[0].payload.new_data).toMatchObject({ amountMinor: 500, currency: 'RUB' })
+    expect(row.rows[0].payload.changes).toBeUndefined()
+    expect(row.rows[0].payload.ledgerId).toBeDefined()
+
+    expect(byTrace[0].oldData).toEqual({})
+    expect(byTrace[0].newData).toMatchObject({ amountMinor: 500 })
     expect(byTrace[0].links.some((l) => l.entityType === 'app_user' && l.entityId === userId)).toBe(
       true,
     )
