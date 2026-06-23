@@ -120,7 +120,7 @@ Run `yarn seed:dev` — creates **SOL Demo Cafe**, published **Tier slots promo*
 2. **Client** (`apps/client`, tab **Offers**): load venues → pick venue → **claim** offer → **Activate order session** → `/order/:id`.
 3. **Venue** (tab **Sessions**): paste order id or scan QR → **Confirm** / **Cancel**.
 
-API: `GET /offers` (discovery), `POST /offers/:id/claims`, `POST /offer-claims/:id/activate`, `POST /venues/:venueId/offers`, `POST /offers/:id/publish`. Staff **confirm** posts offer compensation to customer `wallet_ledger`.
+API: `GET /offers?timezone=Europe/Moscow&openNow=true`, `POST /offer-claims/:id/cancel` (releases offer budget), `GET /me/wallet`. Staff **confirm** posts compensation to `wallet_ledger`.
 
 Order detail screens subscribe to socket.io `/realtime`, join `order:<id>`, and apply `order_session_snapshot` / refresh on `order_session_updated` (JWT required on connect).
 

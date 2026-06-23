@@ -173,6 +173,64 @@ export class OfferClaimService {
     }
     return this.orders.createFromOfferClaim(auth, claimId.trim())
   }
+
+  async cancel(auth: AuthContext, claimId: string): Promise<OfferClaimRow> {
+    if (auth.role !== 'customer') {
+      throw new ForbiddenException('Only customers can cancel their claims')
+    }
+    const trimmed = claimId.trim()
+    if (!trimmed) throw new BadRequestException('claimId required')
+
+    return this.domainTx.run(async (client) => {
+      const claimRes = await client.query<OfferClaimRow>(
+        `SELECT id, offer_id, customer_user_id, customer_tier, compensation_minor, currency,
+                status, order_session_id, created_at, updated_at
+         FROM offer_claim WHERE id = $1 AND customer_user_id = $2
+         FOR UPDATE`,
+        [trimmed, auth.userId],
+      )
+      const before = claimRes.rows[0]
+      if (!before) throw new NotFoundException('offer claim not found')
+      if (before.status !== 'claimed') {
+        throw new BadRequestException('only claimed (not yet activated) offers can be cancelled')
+      }
+
+      const compensation = before.compensation_minor ?? 0
+      if (compensation > 0) {
+        const offerRes = await client.query<{ budget_committed_minor: number }>(
+          `SELECT budget_committed_minor FROM offer WHERE id = $1 FOR UPDATE`,
+          [before.offer_id],
+        )
+        const offer = offerRes.rows[0]
+        if (offer) {
+          const nextCommitted = Math.max(0, offer.budget_committed_minor - compensation)
+          await client.query(
+            `UPDATE offer SET budget_committed_minor = $2, updated_at = now() WHERE id = $1`,
+            [before.offer_id, nextCommitted],
+          )
+        }
+      }
+
+      const r = await client.query<OfferClaimRow>(
+        `UPDATE offer_claim SET status = 'cancelled', updated_at = now() WHERE id = $1
+         RETURNING id, offer_id, customer_user_id, customer_tier, compensation_minor, currency,
+                   status, order_session_id, created_at, updated_at`,
+        [trimmed],
+      )
+      const after = r.rows[0]!
+
+      await this.audit.record(client, this.audit.resolveContext(), {
+        action: AuditAction.OfferClaimCancelled,
+        links: [
+          { entityType: 'offer_claim', entityId: after.id, linkRole: 'subject' },
+          { entityType: 'offer', entityId: after.offer_id, linkRole: 'offer' },
+        ],
+        before: claimSnapshot(before),
+        after: claimSnapshot(after),
+      })
+      return after
+    })
+  }
 }
 
 async function assertOfferPublishedVisible(

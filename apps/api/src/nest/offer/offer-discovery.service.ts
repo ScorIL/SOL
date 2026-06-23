@@ -9,6 +9,7 @@ import type { OfferRow } from './offer.types'
 export type DiscoveredOfferRow = OfferRow & {
   venue_name: string
   venue_currency: string
+  venue_timezone?: string
   total_claims_used: number
 }
 
@@ -21,9 +22,10 @@ export class OfferDiscoveryService {
 
   async listPublished(
     auth: AuthContext,
-    opts: { limit: number; offset: number },
+    opts: { limit: number; offset: number; timezone?: string; openNow?: boolean },
   ): Promise<DiscoveredOfferRow[]> {
     const visible = this.dataScopePolicy.visibleRowScopes(auth)
+    const timezone = opts.timezone?.trim() || null
 
     const res = await this.pool.query<DiscoveredOfferRow>(
       `
@@ -32,6 +34,7 @@ export class OfferDiscoveryService {
           o.venue_id,
           v.name AS venue_name,
           v.currency AS venue_currency,
+          v.timezone AS venue_timezone,
           o.title,
           o.description,
           o.status,
@@ -48,10 +51,18 @@ export class OfferDiscoveryService {
         WHERE o.status = 'published'
           AND v.data_scope = ANY($1::text[])
           AND o.data_scope = ANY($1::text[])
+          AND ($4::text IS NULL OR v.timezone = $4)
+          AND (
+            $5::boolean IS NOT TRUE
+            OR (
+              EXTRACT(HOUR FROM (now() AT TIME ZONE v.timezone)) >= 8
+              AND EXTRACT(HOUR FROM (now() AT TIME ZONE v.timezone)) < 22
+            )
+          )
         ORDER BY o.created_at DESC
         LIMIT $2 OFFSET $3
       `,
-      [visible, opts.limit, opts.offset],
+      [visible, opts.limit, opts.offset, timezone, opts.openNow === true],
     )
 
     return Promise.all(

@@ -12,6 +12,7 @@ export const AuditAction = {
   OfferPublished: 'offer.published',
   OfferArchived: 'offer.archived',
   OfferClaimed: 'offer.claimed',
+  OfferClaimCancelled: 'offer_claim.cancelled',
   OfferClaimActivated: 'offer_claim.activated',
   LocaleCatalogCreated: 'locale_catalog.created',
   LocaleCatalogUpdated: 'locale_catalog.updated',

@@ -103,4 +103,55 @@ describe('offer claim flow', () => {
     expect(claimRow.rows[0]?.status).toBe('activated')
     expect(claimRow.rows[0]?.order_session_id).toBe(session.id)
   })
+
+  it('cancel claim releases offer budget and allows re-claim', async () => {
+    const owner = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO app_user(role, locale, currency, customer_tier) VALUES ('venue_owner','ru','RUB',0) RETURNING id`,
+      )
+    ).rows[0]!.id
+    const customer = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO app_user(role, locale, currency, customer_tier) VALUES ('customer','ru','RUB',1) RETURNING id`,
+      )
+    ).rows[0]!.id
+    const venueId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO venue(owner_user_id, name, timezone, currency) VALUES ($1,'cafe','Europe/Moscow','RUB') RETURNING id`,
+        [owner],
+      )
+    ).rows[0]!.id
+    const offerId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO offer(venue_id, title, status, budget_total_minor, budget_committed_minor)
+         VALUES ($1,'Promo','published',10000,0) RETURNING id`,
+        [venueId],
+      )
+    ).rows[0]!.id
+    const client = await pool.connect()
+    try {
+      await insertTierRules(client, offerId, [
+        { customerTier: 1, maxClaims: 5, compensationMinor: 5000 },
+      ])
+    } finally {
+      client.release()
+    }
+
+    const claim = await claims.claim(authCtx(customer), offerId)
+    const committed = await pool.query<{ budget_committed_minor: number }>(
+      `SELECT budget_committed_minor FROM offer WHERE id = $1`,
+      [offerId],
+    )
+    expect(committed.rows[0]?.budget_committed_minor).toBe(5000)
+
+    await claims.cancel(authCtx(customer), claim.id)
+    const afterCancel = await pool.query<{ budget_committed_minor: number }>(
+      `SELECT budget_committed_minor FROM offer WHERE id = $1`,
+      [offerId],
+    )
+    expect(afterCancel.rows[0]?.budget_committed_minor).toBe(0)
+
+    const claim2 = await claims.claim(authCtx(customer), offerId)
+    expect(claim2.status).toBe('claimed')
+  })
 })

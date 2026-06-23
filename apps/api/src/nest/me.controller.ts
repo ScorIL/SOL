@@ -16,8 +16,42 @@ export class MeController {
   ) {}
 
   @Get('/me')
-  me(@Req() req: Request) {
-    return { userId: req.auth?.userId, role: req.auth?.role, dataScope: req.auth?.dataScope }
+  async me(@Req() req: Request) {
+    const auth = req.auth as AuthContext
+    const userRes = await this.pool.query<{
+      customer_tier: number
+      locale: string
+      currency: string
+    }>(
+      `SELECT customer_tier, locale, currency FROM app_user WHERE id = $1 LIMIT 1`,
+      [auth.userId],
+    )
+    const user = userRes.rows[0]
+    return {
+      userId: auth.userId,
+      role: auth.role,
+      dataScope: auth.dataScope,
+      customerTier: user?.customer_tier ?? 0,
+      locale: user?.locale ?? 'ru',
+      currency: user?.currency ?? 'RUB',
+    }
+  }
+
+  @Get('/me/wallet')
+  async wallet(@Req() req: Request) {
+    const auth = req.auth as AuthContext
+    const balances = await this.pool.query<{ currency: string; amount_minor: string }>(
+      `SELECT currency, COALESCE(SUM(amount_minor), 0)::text AS amount_minor
+       FROM wallet_ledger WHERE user_id = $1
+       GROUP BY currency ORDER BY currency`,
+      [auth.userId],
+    )
+    return {
+      balances: balances.rows.map((r) => ({
+        currency: r.currency,
+        amountMinor: Number(r.amount_minor),
+      })),
+    }
   }
 
   /** Venues the principal owns or is actively assigned to (venue app offer CRUD). */

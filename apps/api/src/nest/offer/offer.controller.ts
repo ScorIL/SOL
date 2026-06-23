@@ -33,10 +33,13 @@ export class OfferController {
     @Req() req: Request,
     @Query('limit') limitRaw?: string,
     @Query('offset') offsetRaw?: string,
+    @Query('timezone') timezone?: string,
+    @Query('openNow') openNowRaw?: string,
   ) {
     const auth = req.auth as AuthContext
     const { limit, offset } = parseLimitOffset(limitRaw, offsetRaw)
-    return this.discovery.listPublished(auth, { limit, offset })
+    const openNow = openNowRaw === 'true' || openNowRaw === '1'
+    return this.discovery.listPublished(auth, { limit, offset, timezone, openNow })
   }
 
   @Post('/venues/:venueId/offers')
@@ -92,5 +95,11 @@ export class OfferController {
   async activate(@Req() req: Request, @Param('claimId') claimId: string) {
     const auth = req.auth as AuthContext
     return this.claims.activate(auth, claimId)
+  }
+
+  @Post('/offer-claims/:claimId/cancel')
+  async cancelClaim(@Req() req: Request, @Param('claimId') claimId: string) {
+    const auth = req.auth as AuthContext
+    return this.claims.cancel(auth, claimId)
   }
 }
