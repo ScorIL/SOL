@@ -9,6 +9,7 @@ import { Platform } from 'react-native'
 import 'react-native-reanimated'
 
 import { useColorScheme } from '@/components/useColorScheme'
+import { useVenueOrderDeeplink } from '@/lib/useVenueOrderDeeplink'
 
 export {
   ErrorBoundary,
@@ -44,11 +45,13 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme()
+  useVenueOrderDeeplink()
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="scan" options={{ title: 'Scan QR' }} />
         <Stack.Screen name="order/[id]" options={{ title: 'Order session' }} />
         <Stack.Screen
           name="modal"

@@ -2,10 +2,12 @@ import { useCallback, useState } from 'react'
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
 
 import { OrderSessionPanel } from '@/components/OrderSessionPanel'
+import { OrderSessionQr } from '@/components/OrderSessionQr'
 import { SolScreen } from '@/components/SolScreen'
 import { SolText } from '@/components/SolText'
 import { apiGet, apiPost } from '@/lib/api'
 import type { OrderSessionRow } from '@/lib/types'
+import { useOrderSessionRealtime } from '@/lib/useOrderSessionRealtime'
 
 export default function ClientOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -28,6 +30,12 @@ export default function ClientOrderScreen() {
       setBusy(false)
     }
   }, [orderSessionId])
+
+  const applySnapshot = useCallback((patch: Partial<OrderSessionRow>) => {
+    setSession((prev) => (prev ? { ...prev, ...patch } : prev))
+  }, [])
+
+  useOrderSessionRealtime(orderSessionId, applySnapshot, load, Boolean(orderSessionId))
 
   useFocusEffect(
     useCallback(() => {
@@ -56,12 +64,14 @@ export default function ClientOrderScreen() {
         {!orderSessionId ? (
           <SolText textStyle={{ color: '#ef4444' }}>Missing order id</SolText>
         ) : (
-          <OrderSessionPanel
-            session={session}
-            busy={busy}
-            onRefresh={load}
-            onCancel={cancel}
-          />
+          <>
+            <OrderSessionPanel session={session} busy={busy} onRefresh={load} onCancel={cancel} />
+            {session?.status === 'created' ? (
+              <>
+                <OrderSessionQr orderSessionId={orderSessionId} />
+              </>
+            ) : null}
+          </>
         )}
         {error ? <SolText textStyle={{ color: '#ef4444' }}>{error}</SolText> : null}
       </SolScreen>

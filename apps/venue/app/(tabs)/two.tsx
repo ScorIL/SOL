@@ -42,6 +42,7 @@ export default function SessionsTabScreen() {
           autoCorrect={false}
         />
         <Button label="Open session" onPress={openSession} disabled={busy} />
+        <Button label="Scan QR" variant="outlined" onPress={() => router.push('/scan' as Href)} />
         {error ? <SolText textStyle={{ color: '#ef4444' }}>{error}</SolText> : null}
       </SolScreen>
     </>

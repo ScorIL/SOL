@@ -1,8 +1,9 @@
 {
-  "name": "venue",
+  "name": "@sol/venue",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
+    "dev": "expo start --dev-client --port 8281",
     "start": "expo start --dev-client --port 8281",
     "start:go": "expo start --port 8281",
     "ios": "expo run:ios --port 8281",
@@ -10,15 +11,16 @@
     "web": "expo start --web --port 8281"
   },
   "dependencies": {
-    "@expo/ui": "~56.0.13",
+    "@expo/ui": "~56.0.15",
     "@react-native/metro-config": "^0.85.3",
     "@sol/shared": "workspace:*",
-    "expo": "~56.0.4",
-    "expo-dev-client": "~56.0.15",
+    "expo": "~56.0.8",
+    "expo-camera": "^56.0.7",
+    "expo-dev-client": "~56.0.18",
     "expo-font": "~56.0.5",
-    "expo-linking": "~56.0.11",
+    "expo-linking": "~56.0.13",
     "expo-localization": "~56.0.6",
-    "expo-router": "~56.2.6",
+    "expo-router": "~56.2.8",
     "expo-secure-store": "~56.0.4",
     "expo-splash-screen": "~56.0.10",
     "expo-status-bar": "~56.0.4",
@@ -31,7 +33,8 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "4.25.2",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.8.3"
+    "react-native-worklets": "0.8.3",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@types/react": "~19.2.14",

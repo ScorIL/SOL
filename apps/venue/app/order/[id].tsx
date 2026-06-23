@@ -6,6 +6,7 @@ import { SolScreen } from '@/components/SolScreen'
 import { SolText } from '@/components/SolText'
 import { apiGet, apiPost } from '@/lib/api'
 import type { OrderSessionRow } from '@/lib/types'
+import { useOrderSessionRealtime } from '@/lib/useOrderSessionRealtime'
 
 export default function VenueOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -28,6 +29,12 @@ export default function VenueOrderScreen() {
       setBusy(false)
     }
   }, [orderSessionId])
+
+  const applySnapshot = useCallback((patch: Partial<OrderSessionRow>) => {
+    setSession((prev) => (prev ? { ...prev, ...patch } : prev))
+  }, [])
+
+  useOrderSessionRealtime(orderSessionId, applySnapshot, load, Boolean(orderSessionId))
 
   useFocusEffect(
     useCallback(() => {

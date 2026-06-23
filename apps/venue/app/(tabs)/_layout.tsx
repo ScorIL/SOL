@@ -18,6 +18,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Label>API</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="antenna.radiowaves.left.and.right" md="wifi" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="offers">
+        <NativeTabs.Trigger.Label>Offers</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="tag" md="local_offer" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="two">
         <NativeTabs.Trigger.Label>Sessions</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="doc.text" md="description" />

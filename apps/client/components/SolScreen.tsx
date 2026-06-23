@@ -17,9 +17,12 @@ export function SolScreen({ title, children }: Props) {
   const backgroundColor = Colors[scheme].background
 
   return (
-    <Host style={[styles.host, { backgroundColor }]} matchContents>
-      <ScrollView style={{ backgroundColor }}>
-        <Column spacing={12} style={{ ...styles.column, backgroundColor }}>
+    <Host style={[styles.host, { backgroundColor }]}>
+      <ScrollView
+        style={{ backgroundColor, padding: 16, paddingBottom: 48 }}
+        showsIndicators
+      >
+        <Column spacing={12} style={{ width: '100%' }}>
           {title ? (
             <SolText textStyle={{ fontSize: 22, fontWeight: '700' }}>{title}</SolText>
           ) : null}
@@ -32,5 +35,4 @@ export function SolScreen({ title, children }: Props) {
 
 const styles = StyleSheet.create({
   host: { flex: 1 },
-  column: { padding: 16, flex: 1 },
 })

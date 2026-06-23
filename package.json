@@ -8,6 +8,15 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "concurrently -n api,cms,client,venue -c blue,magenta,green,yellow \"yarn dev:api\" \"yarn dev:cms\" \"yarn dev:client\" \"yarn dev:venue\"",
+    "api:dev": "yarn workspace @sol/api dev",
+    "cms:dev": "yarn workspace @sol/cms dev",
+    "client:dev": "yarn workspace @sol/client dev",
+    "client:ios": "yarn workspace @sol/client ios",
+    "venue:dev": "yarn workspace @sol/venue dev",
+    "venue:ios": "yarn workspace @sol/venue ios",
+    "seed:dev": "yarn workspace @sol/api seed:dev",
+    "migrations:run": "yarn workspace @sol/api migrate",
     "typecheck": "yarn workspaces foreach -Apt run typecheck",
     "lint": "yarn workspaces foreach -Apt run lint",
     "format": "prettier -w .",
@@ -16,6 +25,7 @@
     "setup:hooks": "git config core.hooksPath .githooks && chmod +x .githooks/pre-commit scripts/check-domain-audit-policy.sh"
   },
   "devDependencies": {
+    "concurrently": "^9.2.1",
     "prettier": "^3.6.2",
     "vitest": "^3.2.4"
   }

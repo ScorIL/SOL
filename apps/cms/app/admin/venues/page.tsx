@@ -14,6 +14,7 @@ export default async function VenuesPage() {
         columns={[
           { key: 'id', label: 'ID' },
           { key: 'name', label: 'Name' },
+          { key: 'view', label: '' },
           { key: 'ownerUserId', label: 'Owner' },
           { key: 'timezone', label: 'TZ' },
           { key: 'currency', label: 'Currency' },
@@ -22,6 +23,19 @@ export default async function VenuesPage() {
         ]}
         rows={rows.map((v) => ({
           ...v,
+          name: (
+            <Link
+              href={`/admin/venues/${String(v.id)}`}
+              className="text-sky-400 hover:underline"
+            >
+              {String(v.name ?? v.id)}
+            </Link>
+          ),
+          view: (
+            <Link href={`/admin/venues/${String(v.id)}`} className="text-sky-400 hover:underline">
+              card
+            </Link>
+          ),
           audit: (
             <Link
               href={`/admin/venues/${String(v.id)}/audit`}

@@ -71,6 +71,16 @@ EOF
 yarn workspace @sol/api migrate
 ```
 
+## 4b) Seed demo venue (client Offers tab)
+
+Creates **SOL Demo Cafe**, customer + staff users, staff assignment, published tier offer, and prints JWTs (idempotent):
+
+```bash
+yarn seed:dev
+```
+
+Paste `tokens.customer` into **client** Account, `tokens.staff` into **venue** Account, then client → **Offers** → load venues → claim → activate.
+
 ## 5) Create a user in DB
 
 Create a user and copy the returned UUID:
@@ -97,13 +107,24 @@ Copy the printed token.
 
 JWT storage is **per app**: `sol.jwt.client` vs `sol.jwt.venue` (client and venue do not share the same saved token). Mint separate tokens for `customer` vs `venue_owner` / `venue_staff` when testing both apps.
 
-### Order session (client + venue apps)
+If Postgres was reset or migrated on a fresh DB, old saved JWTs still verify cryptographically but their `sub` user id may no longer exist — API returns **401** with a hint to re-run `yarn seed:dev` and paste a new token.
 
-1. **Client** (`apps/client`, tab **Order**): load venues → start order → opens `/order/:id` (status, cancel while `created`).
-2. **Venue** (`apps/venue`, tab **Sessions**): paste order session id from customer → **Confirm** or **Cancel** on `/order/:id`.
-3. API sends `x-sol-origin: client_app` / `venue_app` on all requests.
+### Offers → order session (client + venue apps)
 
-Example: customer JWT → create session; staff JWT with `venue_staff_assignment` for that venue → confirm.
+Run `yarn seed:dev` — creates **SOL Demo Cafe**, published **Tier slots promo** (5×T5 @$50, 5×T4 @$60, 3×T1 @$100, **$300** total budget in minor units), dev customer at **tier 1**, and JWTs.
+
+1. **Venue** (tab **Offers**): **Create draft (tier template)** → publish. Limits are optional at each level (omit or `null` = ∞):
+   - **Offer:** `maxTotalClaims`, `budgetTotalMinor`
+   - **Per tier:** `compensationMinor` (required), `maxClaims`, `maxBudgetMinor`
+   Only set caps you need; e.g. tier with payout only + offer-wide `$300` budget.
+2. **Client** (`apps/client`, tab **Offers**): load venues → pick venue → **claim** offer → **Activate order session** → `/order/:id`.
+3. **Venue** (tab **Sessions**): paste order id or scan QR → **Confirm** / **Cancel**.
+
+API: `GET /offers` (discovery), `POST /offers/:id/claims`, `POST /offer-claims/:id/activate`, `POST /venues/:venueId/offers`, `POST /offers/:id/publish`. Staff **confirm** posts offer compensation to customer `wallet_ledger`.
+
+Order detail screens subscribe to socket.io `/realtime`, join `order:<id>`, and apply `order_session_snapshot` / refresh on `order_session_updated` (JWT required on connect).
+
+**QR redeem (MVP):** while status is `created`, the client shows a QR encoding `venue://order/<uuid>`. Venue app **Sessions → Scan QR** (or paste id). Signed payloads are a later phase (`@sol/shared` `buildOrderSessionDeeplink` / `parseOrderSessionDeeplink`).
 
 ## Debug auth headers (dev-only)
 
@@ -133,6 +154,18 @@ WS currently **always requires JWT** during the connection handshake. When debug
 If `x-debug-data-scope` is omitted, it defaults to `real`.
 
 ## 7) Start the API
+
+From repo root (or per app):
+
+```bash
+yarn dev:api          # :3200
+yarn dev:cms          # :8280
+yarn dev:client       # Expo dev client :8282
+yarn dev:venue        # Expo dev client :8281
+yarn dev              # all four in parallel
+```
+
+Equivalent:
 
 ```bash
 yarn workspace @sol/api dev
@@ -255,7 +288,7 @@ See `[apps/api/src/nest/audit/README.md](apps/api/src/nest/audit/README.md)`.
 ## 10) CMS platform admin (port 8280)
 
 ```bash
-yarn workspace cms dev
+yarn dev:cms
 ```
 
 Open [http://localhost:8280](http://localhost:8280) — login with a dev JWT for a user that has CMS access.
@@ -264,6 +297,8 @@ Open [http://localhost:8280](http://localhost:8280) — login with a dev JWT for
 
 ```bash
 yarn workspace @sol/api cms:dev-token
+
+**CMS venue card:** `/admin/venues/<id>` — owner, `venue_staff_assignment` list, and **Mint JWT** (support/dev_admin; grant `jwt:mint`, migration `009`). API: `POST /admin/users/:id/mint-jwt` with optional `{ role, dataScope }`.
 # copy JWT → http://localhost:8280/login
 ```
 

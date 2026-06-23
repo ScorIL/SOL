@@ -8,7 +8,7 @@ Platform admin backoffice (Next.js + Tailwind). Port **8280**.
 
 ```bash
 # API on 3200, Postgres migrated
-yarn workspace cms dev
+yarn workspace @sol/cms dev
 ```
 
 Open http://localhost:8280 — paste a dev JWT for a user with `cms_user_access` enabled.
