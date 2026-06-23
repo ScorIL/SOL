@@ -124,6 +124,8 @@ API: `GET /offers?timezone=Europe/Moscow&openNow=true`, `POST /offer-claims/:id/
 
 Order detail screens subscribe to socket.io `/realtime`, join `order:<id>`, and apply `order_session_snapshot` / refresh on `order_session_updated` (JWT required on connect).
 
+**Investor demo:** see [`DEMO.md`](../DEMO.md) for the full walkthrough script.
+
 **QR redeem (MVP):** while status is `created`, the client shows a QR encoding `venue://order/<uuid>`. Venue app **Sessions → Scan QR** (or paste id). Signed payloads are a later phase (`@sol/shared` `buildOrderSessionDeeplink` / `parseOrderSessionDeeplink`).
 
 ## Debug auth headers (dev-only)

@@ -69,14 +69,44 @@ export type MintJwtResponse = Readonly<{
   expiresIn: string
 }>
 
+export type AdminOfferTierRule = Readonly<{
+  customerTier: number
+  maxClaims: number | null
+  maxBudgetMinor: number | null
+  compensationMinor: number
+  claimsUsed: number
+  tierBudgetUsed: number
+}>
+
 export type AdminOffer = Readonly<{
   id: string
   venueId: string
   title: string
+  description?: string | null
   status: 'draft' | 'published' | 'archived'
   dataScope: string
+  budgetTotalMinor?: number | null
+  budgetCommittedMinor?: number
+  maxTotalClaims?: number | null
+  totalClaimsUsed?: number
+  tierRules?: AdminOfferTierRule[]
   createdAt: string
   updatedAt: string
+}>
+
+export type CreateAdminOfferBody = Readonly<{
+  venueId: string
+  title: string
+  dataScope?: string
+  description?: string
+  budgetTotalMinor?: number | null
+  maxTotalClaims?: number | null
+  tierRules: ReadonlyArray<{
+    customerTier: number
+    compensationMinor: number
+    maxClaims?: number | null
+    maxBudgetMinor?: number | null
+  }>
 }>
 
 export type LocaleCatalogEntry = Readonly<{
@@ -234,12 +264,6 @@ export type UpdateAdminVenueBody = Readonly<{
   currency?: string
   dataScope?: string
   ownerUserId?: string
-}>
-
-export type CreateAdminOfferBody = Readonly<{
-  venueId: string
-  title: string
-  dataScope?: string
 }>
 
 export type UpdateAdminOfferBody = Readonly<{

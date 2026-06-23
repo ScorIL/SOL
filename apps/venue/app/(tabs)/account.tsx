@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert } from 'react-native'
 import { Stack } from 'expo-router'
 import { Button, TextInput, useNativeState } from '@expo/ui'
@@ -10,6 +10,7 @@ import { t } from '@/lib/i18n'
 
 export default function AccountTab() {
   const tokenState = useNativeState('')
+  const [showDevJwt, setShowDevJwt] = useState(__DEV__)
 
   useEffect(() => {
     void (async () => {
@@ -32,17 +33,24 @@ export default function AccountTab() {
   return (
     <>
       <Stack.Screen options={{ title: 'Account' }} />
-      <SolScreen>
-        <SolText>Paste JWT token to authorize API requests.</SolText>
-        <TextInput
-          value={tokenState}
-          placeholder="JWT"
-          autoCapitalize="none"
-          autoCorrect={false}
-          multiline
-        />
-        <Button label={t('common.save')} onPress={onSave} />
-        <Button label="Clear" variant="outlined" onPress={onClear} />
+      <SolScreen title="Staff account">
+        <SolText>Paste venue staff JWT from seed:dev or CMS Mint JWT panel.</SolText>
+
+        {showDevJwt ? (
+          <>
+            <TextInput
+              value={tokenState}
+              placeholder="JWT"
+              autoCapitalize="none"
+              autoCorrect={false}
+              multiline
+            />
+            <Button label={t('common.save')} onPress={onSave} />
+            <Button label="Clear" variant="outlined" onPress={onClear} />
+          </>
+        ) : (
+          <Button label="Show dev JWT settings" variant="text" onPress={() => setShowDevJwt(true)} />
+        )}
       </SolScreen>
     </>
   )

@@ -9,7 +9,7 @@ import { isCmsGrantKey } from '../authz/cms-grants'
 import { DomainTxService } from '../domain/domain-tx.service'
 import { PG_POOL } from '../tokens'
 import { AdminService } from './admin.service'
-import { insertTierRules } from '../offer/offer-tier.repository'
+import { insertTierRules, listTierRulesWithUsage } from '../offer/offer-tier.repository'
 import {
   parseOptionalOfferLimit,
   parseTierRules,
@@ -331,13 +331,22 @@ export class AdminDataService {
 
   async getOffer(id: string, visible: string[]) {
     const r = await this.pool.query(
-      `SELECT o.id, o.venue_id, o.title, o.status, o.data_scope, o.created_at, o.updated_at
+      `SELECT o.id, o.venue_id, o.title, o.description, o.status, o.data_scope,
+              o.budget_total_minor, o.budget_committed_minor, o.max_total_claims,
+              o.created_at, o.updated_at
        FROM offer o JOIN venue v ON v.id = o.venue_id
        WHERE o.id = $1 AND o.data_scope = ANY($2::text[]) AND v.data_scope = ANY($2::text[])`,
       [id, visible],
     )
     if (r.rows.length === 0) throw new NotFoundException()
-    return mapOffer(r.rows[0]!)
+    const row = r.rows[0]!
+    const tierRules = await listTierRulesWithUsage(this.pool, id)
+    const totalRes = await this.pool.query<{ n: string }>(
+      `SELECT COUNT(*)::text AS n FROM offer_claim
+       WHERE offer_id = $1 AND status IN ('claimed', 'activated')`,
+      [id],
+    )
+    return mapOfferDetail(row, tierRules, Number(totalRes.rows[0]?.n ?? 0))
   }
 
   async patchOffer(
@@ -839,6 +848,29 @@ function mapOffer(row: Record<string, unknown>) {
     dataScope: row.data_scope,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+function mapOfferDetail(
+  row: Record<string, unknown>,
+  tierRules: Awaited<ReturnType<typeof listTierRulesWithUsage>>,
+  totalClaimsUsed: number,
+) {
+  return {
+    ...mapOffer(row),
+    description: row.description ?? null,
+    budgetTotalMinor: row.budget_total_minor ?? null,
+    budgetCommittedMinor: Number(row.budget_committed_minor ?? 0),
+    maxTotalClaims: row.max_total_claims ?? null,
+    totalClaimsUsed,
+    tierRules: tierRules.map((r) => ({
+      customerTier: r.customer_tier,
+      maxClaims: r.max_claims,
+      maxBudgetMinor: r.max_budget_minor,
+      compensationMinor: r.compensation_minor,
+      claimsUsed: r.claims_used,
+      tierBudgetUsed: r.tier_budget_used,
+    })),
   }
 }
 

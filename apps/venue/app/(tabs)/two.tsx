@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Stack, router, type Href } from 'expo-router'
 import { Button, TextInput, useNativeState } from '@expo/ui'
 
+import { SolCard } from '@/components/SolCard'
 import { SolScreen } from '@/components/SolScreen'
 import { SolText } from '@/components/SolText'
 import { apiGet } from '@/lib/api'
@@ -33,16 +34,23 @@ export default function SessionsTabScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Sessions' }} />
-      <SolScreen title="Staff order session">
-        <SolText>Paste or scan the customer order session id (venue staff JWT).</SolText>
-        <TextInput
-          value={orderSessionIdState}
-          placeholder="order session uuid"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <Button label="Open session" onPress={openSession} disabled={busy} />
-        <Button label="Scan QR" variant="outlined" onPress={() => router.push('/scan' as Href)} />
+      <SolScreen title="Staff sessions">
+        <SolText>Confirm customer orders by scanning their QR or pasting the session id.</SolText>
+
+        <SolCard>
+          <Button
+            label="Scan customer QR"
+            onPress={() => router.push('/scan' as Href)}
+          />
+          <TextInput
+            value={orderSessionIdState}
+            placeholder="Or paste order session uuid"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <Button label="Open session" onPress={openSession} disabled={busy} />
+        </SolCard>
+
         {error ? <SolText textStyle={{ color: '#ef4444' }}>{error}</SolText> : null}
       </SolScreen>
     </>
