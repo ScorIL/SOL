@@ -51,6 +51,7 @@ export type OfferClaimRow = Readonly<{
 export type DiscoveredOfferRow = OfferRow & Readonly<{
   venue_name: string
   venue_currency: string
+  venue_timezone?: string
 }>
 
 export type OrderSessionRow = Readonly<{

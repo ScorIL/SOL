@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Stack, router, type Href } from 'expo-router'
-import { Button } from '@expo/ui'
+import { Button, TextInput, useNativeState } from '@expo/ui'
 
 import { SolScreen } from '@/components/SolScreen'
 import { SolText } from '@/components/SolText'
@@ -15,6 +15,8 @@ export default function OrderTabScreen() {
   const [pendingClaim, setPendingClaim] = useState<OfferClaimRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [browseAll, setBrowseAll] = useState(false)
+  const [openNow, setOpenNow] = useState(false)
+  const timezoneState = useNativeState('Europe/Moscow')
   const [error, setError] = useState<string | null>(null)
 
   const loadVenues = useCallback(async () => {
@@ -37,12 +39,43 @@ export default function OrderTabScreen() {
     setPendingClaim(null)
     setError(null)
     try {
-      const rows = await apiGet<DiscoveredOfferRow[]>('/offers?limit=30')
+      const params = new URLSearchParams({ limit: '30' })
+      const tz = timezoneState.value.trim()
+      if (tz) params.set('timezone', tz)
+      if (openNow) params.set('openNow', 'true')
+      const rows = await apiGet<DiscoveredOfferRow[]>(`/offers?${params.toString()}`)
       setOffers(rows)
-      if (rows.length === 0) setError('No published offers yet.')
+      if (rows.length === 0) setError('No published offers match filters.')
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  async function cancelClaim() {
+    if (!pendingClaim) return
+    setBusy(true)
+    setError(null)
+    try {
+      await apiPost<OfferClaimRow>(`/offer-claims/${pendingClaim.id}/cancel`)
+      setPendingClaim(null)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function pendingClaimActions() {
+    if (!pendingClaim) return null
+    return (
+      <>
+        <SolText textStyle={{ color: '#22c55e' }}>
+          {`Claimed tier ${pendingClaim.customer_tier ?? '?'} — payout ${pendingClaim.compensation_minor ?? '?'} ${pendingClaim.currency ?? ''}`}
+        </SolText>
+        <Button label="Activate order session" onPress={activateClaim} disabled={busy} />
+        <Button label="Cancel claim" variant="outlined" onPress={cancelClaim} disabled={busy} />
+      </>
+    )
   }
 
   async function pickVenue(venue: VenueRow) {
@@ -116,6 +149,12 @@ export default function OrderTabScreen() {
         </SolText>
         <Button label="Load venues" onPress={loadVenues} />
         <Button label="Browse all offers" variant="outlined" onPress={loadAllOffers} />
+        <TextInput value={timezoneState} placeholder="Venue timezone (IANA)" />
+        <Button
+          label={openNow ? 'Open now: ON (8–22 local)' : 'Open now: OFF'}
+          variant="text"
+          onPress={() => setOpenNow((v) => !v)}
+        />
 
         {!selectedVenue && !browseAll ? (
           venues.length === 0 ? (
@@ -151,14 +190,7 @@ export default function OrderTabScreen() {
                 disabled={busy}
               />
             ))}
-            {pendingClaim ? (
-              <>
-                <SolText textStyle={{ color: '#22c55e' }}>
-                  {`Claimed tier ${pendingClaim.customer_tier ?? '?'} — payout ${pendingClaim.compensation_minor ?? '?'} ${pendingClaim.currency ?? ''}`}
-                </SolText>
-                <Button label="Activate order session" onPress={activateClaim} disabled={busy} />
-              </>
-            ) : null}
+            {pendingClaimActions()}
           </>
         ) : (
           <>
@@ -181,14 +213,7 @@ export default function OrderTabScreen() {
                 disabled={busy}
               />
             ))}
-            {pendingClaim ? (
-              <>
-                <SolText textStyle={{ color: '#22c55e' }}>
-                  {`Claimed tier ${pendingClaim.customer_tier ?? '?'} — payout ${pendingClaim.compensation_minor ?? '?'} ${pendingClaim.currency ?? ''}`}
-                </SolText>
-                <Button label="Activate order session" onPress={activateClaim} disabled={busy} />
-              </>
-            ) : null}
+            {pendingClaimActions()}
           </>
         )}
 
