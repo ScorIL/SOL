@@ -57,8 +57,15 @@ CMS: log in at http://localhost:8280 and use your CMS dev token.
 After linking EAS project (`eas init` in each app):
 
 ```bash
-cd apps/client && eas build --profile preview --platform ios
-cd apps/venue && eas build --profile preview --platform ios
+# One-time: link both apps (requires `npx eas-cli login`)
+./scripts/eas-init-all.sh
+
+# Or per app:
+yarn client:eas:init
+yarn venue:eas:init
+
+yarn client:eas:preview
+yarn venue:eas:preview
 ```
 
 Set `EXPO_PUBLIC_API_BASE_URL` to your demo API host in EAS secrets for device builds.
