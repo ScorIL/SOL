@@ -42,6 +42,14 @@ export class AdminVenuesController {
     return this.data.createVenue({ ownerUserId, name, timezone, currency, dataScope })
   }
 
+  @Get(':id/staff')
+  @AdminPolicy('canAdminListVenues')
+  async listStaff(@Req() req: Request, @Param('id') id: string) {
+    const auth = req.auth as AuthContext
+    const staff = await this.data.listVenueStaff(id, this.dataScopePolicy.visibleRowScopes(auth))
+    return { staff }
+  }
+
   @Get(':id')
   @AdminPolicy('canAdminListVenues')
   async get(@Req() req: Request, @Param('id') id: string) {

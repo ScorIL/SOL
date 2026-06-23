@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { JwtMintService } from '../authn/jwt-mint.service'
 import { AuditModule } from '../audit/audit.module'
 import { AuthzModule } from '../authz/authz.module'
 import { DomainTxModule } from '../domain/domain-tx.module'
@@ -26,6 +27,12 @@ import { AdminVenuesController } from './admin-venues.controller'
     AdminMeController,
     AdminCmsAccessController,
   ],
-  providers: [AdminPolicyGuard, AdminService, AdminDataService, AdminDashboardService],
+  providers: [
+    AdminPolicyGuard,
+    AdminService,
+    AdminDataService,
+    AdminDashboardService,
+    JwtMintService,
+  ],
 })
 export class AdminModule {}

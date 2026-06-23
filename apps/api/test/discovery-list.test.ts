@@ -21,7 +21,7 @@ describe('discovery listing (data_scope filtering)', () => {
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE offer, venue_staff_assignment, order_session, venue, app_user RESTART IDENTITY CASCADE',
+      'TRUNCATE offer_claim, offer, venue_staff_assignment, order_session, venue, app_user RESTART IDENTITY CASCADE',
     )
   })
 

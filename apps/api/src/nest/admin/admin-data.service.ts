@@ -9,6 +9,12 @@ import { isCmsGrantKey } from '../authz/cms-grants'
 import { DomainTxService } from '../domain/domain-tx.service'
 import { PG_POOL } from '../tokens'
 import { AdminService } from './admin.service'
+import { insertTierRules } from '../offer/offer-tier.repository'
+import {
+  parseOptionalOfferLimit,
+  parseTierRules,
+  type OfferTierRuleInput,
+} from '../offer/offer-tier-rules'
 
 @Injectable()
 export class AdminDataService {
@@ -171,6 +177,24 @@ export class AdminDataService {
     return mapVenue(r.rows[0]!)
   }
 
+  async listVenueStaff(venueId: string, visible: string[]) {
+    await this.getVenue(venueId, visible)
+    const r = await this.pool.query(
+      `
+        SELECT a.id, a.user_id, a.venue_id, a.role AS venue_role,
+               a.active_from, a.active_to,
+               u.role AS user_role, u.locale, u.currency, u.data_scope
+        FROM venue_staff_assignment a
+        JOIN app_user u ON u.id = a.user_id
+        JOIN venue v ON v.id = a.venue_id
+        WHERE a.venue_id = $1 AND v.data_scope = ANY($2::text[])
+        ORDER BY a.active_from DESC
+      `,
+      [venueId, visible],
+    )
+    return r.rows.map(mapVenueStaff)
+  }
+
   async patchVenue(
     id: string,
     visible: string[],
@@ -255,16 +279,45 @@ export class AdminDataService {
     return r.rows.map(mapOffer)
   }
 
-  async createOffer(body: { venueId: string; title: string; dataScope: string }) {
+  async createOffer(body: {
+    venueId: string
+    title: string
+    dataScope: string
+    description?: string
+    budgetTotalMinor?: number | null
+    maxTotalClaims?: number | null
+    tierRules?: OfferTierRuleInput[]
+  }) {
     await this.admin.assertVenueExists(body.venueId)
+    const tierRules = body.tierRules ?? []
+    if (tierRules.length === 0) {
+      throw new BadRequestException('tierRules required')
+    }
+    let budgetTotal: number | null = null
+    if (body.budgetTotalMinor !== undefined && body.budgetTotalMinor !== null) {
+      budgetTotal = body.budgetTotalMinor
+    }
+    const maxTotalClaims = body.maxTotalClaims ?? null
+
     return this.domainTx.run(async (client) => {
       const r = await client.query(
-        `INSERT INTO offer(venue_id, title, status, data_scope)
-         VALUES ($1, $2, 'draft', $3)
+        `INSERT INTO offer(
+           venue_id, title, description, status, data_scope,
+           budget_total_minor, budget_committed_minor, max_total_claims
+         )
+         VALUES ($1, $2, $3, 'draft', $4, $5, 0, $6)
          RETURNING id, venue_id, title, status, data_scope, created_at, updated_at`,
-        [body.venueId, body.title, body.dataScope],
+        [
+          body.venueId,
+          body.title,
+          body.description?.trim() || null,
+          body.dataScope,
+          budgetTotal,
+          maxTotalClaims,
+        ],
       )
       const offer = mapOffer(r.rows[0]!)
+      await insertTierRules(client, String(offer.id), tierRules)
       await recordAdminAudit(this.audit, client, {
         action: AuditAction.OfferCreated,
         entityType: 'offer',
@@ -327,6 +380,13 @@ export class AdminDataService {
     return this.domainTx.run(async (client) => {
       const before = await loadOffer(client, id, visible)
       if (before.status !== 'draft') throw new NotFoundException('offer not found or not draft')
+      const rules = await client.query<{ n: string }>(
+        `SELECT COUNT(*)::text AS n FROM offer_tier_rule WHERE offer_id = $1`,
+        [id],
+      )
+      if (Number(rules.rows[0]?.n ?? 0) === 0) {
+        throw new BadRequestException('offer must have at least one tier rule before publish')
+      }
       const r = await client.query(
         `UPDATE offer o SET status = 'published', updated_at = now()
          FROM venue v WHERE o.id = $1 AND o.venue_id = v.id
@@ -740,6 +800,21 @@ function mapUser(row: Record<string, unknown>) {
     currency: row.currency,
     dataScope: row.data_scope,
     createdAt: row.created_at,
+  }
+}
+
+function mapVenueStaff(row: Record<string, unknown>) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    venueId: row.venue_id,
+    venueRole: row.venue_role,
+    userRole: row.user_role,
+    locale: row.locale,
+    currency: row.currency,
+    dataScope: row.data_scope,
+    activeFrom: row.active_from,
+    activeTo: row.active_to,
   }
 }
 

@@ -159,6 +159,10 @@ export class PostgresAuthorizationService extends AuthorizationService {
     return hasGrant(await this.grantsFor(auth), 'audit:read')
   }
 
+  async canAdminMintJwt(auth: AuthContext): Promise<boolean> {
+    return hasGrant(await this.grantsFor(auth), 'jwt:mint')
+  }
+
   async canViewDashboard(auth: AuthContext): Promise<boolean> {
     return hasGrant(await this.grantsFor(auth), 'dashboard:read')
   }
@@ -184,6 +188,7 @@ export class PostgresAuthorizationService extends AuthorizationService {
       listCatalogs,
       writeCatalogs,
       readAudit,
+      mintJwt,
       cmsAccessManage,
     ] = await Promise.all([
       this.canAccessCms(auth),
@@ -198,6 +203,7 @@ export class PostgresAuthorizationService extends AuthorizationService {
       this.canAdminListCatalogs(auth),
       this.canAdminWriteCatalogs(auth),
       this.canAdminReadAudit(auth),
+      this.canAdminMintJwt(auth),
       this.canManageCmsAccess(auth),
     ])
 
@@ -216,6 +222,7 @@ export class PostgresAuthorizationService extends AuthorizationService {
       offers: { list: listOffers, write: writeOffers, publish: publishOffer },
       catalogs: { list: listCatalogs, write: writeCatalogs },
       audit: { read: readAudit },
+      jwtMint: mintJwt,
       cmsAccessManage,
       allowedWidgetIds,
     }

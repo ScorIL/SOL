@@ -16,6 +16,7 @@ export const CmsGrantKeys = [
   'dashboard:widget:outbox_pending',
   'dashboard:widget:feature_flags_enabled',
   'cms:access:manage',
+  'jwt:mint',
 ] as const
 
 export type CmsGrantKey = (typeof CmsGrantKeys)[number]
@@ -40,6 +41,32 @@ export type AdminVenue = Readonly<{
   currency: string
   dataScope: string
   createdAt: string
+}>
+
+export type VenueStaffAssignment = Readonly<{
+  id: string
+  userId: string
+  venueId: string
+  venueRole: 'waiter' | 'admin'
+  userRole: string
+  locale: string
+  currency: string
+  dataScope: string
+  activeFrom: string
+  activeTo: string | null
+}>
+
+export type MintJwtBody = Readonly<{
+  role?: string
+  dataScope?: string
+}>
+
+export type MintJwtResponse = Readonly<{
+  token: string
+  userId: string
+  role: string
+  dataScope: string
+  expiresIn: string
 }>
 
 export type AdminOffer = Readonly<{
@@ -92,9 +119,18 @@ export type DashboardWidgetDefinition = Readonly<{
 
 export const DashboardWidgetCatalog: readonly DashboardWidgetDefinition[] = [
   { id: 'users_total', label: 'Users total', category: 'business', requiredGrants: ['users:read'] },
-  { id: 'users_by_role', label: 'Users by role', category: 'business', requiredGrants: ['users:read'] },
-  { id: 'venues_total', label: 'Venues total', category: 'business', requiredGrants: ['venues:read'] },
-  { id: 'offers_by_status', label: 'Offers by status', category: 'business', requiredGrants: ['offers:read'] },
+  {
+    id: 'users_by_role',
+    label: 'Users by role',
+    category: 'business',
+    requiredGrants: ['users:read'],
+  },
+  {
+    id: 'venues_total',
+    label: 'Venues total',
+    category: 'business',
+    requiredGrants: ['venues:read'],
+  },
   {
     id: 'orders_by_status',
     label: 'Orders by status',
@@ -119,7 +155,12 @@ export const DashboardWidgetCatalog: readonly DashboardWidgetDefinition[] = [
     category: 'system',
     requiredGrants: ['dashboard:widget:feature_flags_enabled'],
   },
-  { id: 'catalog_locales', label: 'Enabled locales', category: 'system', requiredGrants: ['catalog:read'] },
+  {
+    id: 'catalog_locales',
+    label: 'Enabled locales',
+    category: 'system',
+    requiredGrants: ['catalog:read'],
+  },
   {
     id: 'catalog_currencies',
     label: 'Enabled currencies',
@@ -146,6 +187,7 @@ export type AdminCapabilities = Readonly<{
   offers: Readonly<{ list: boolean; write: boolean; publish: boolean }>
   catalogs: Readonly<{ list: boolean; write: boolean }>
   audit: Readonly<{ read: boolean }>
+  jwtMint: boolean
   cmsAccessManage: boolean
   allowedWidgetIds: readonly string[]
 }>

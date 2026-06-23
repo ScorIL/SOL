@@ -22,11 +22,15 @@ export class OrderSessionController {
   constructor(@Inject(OrderSessionService) private readonly orders: OrderSessionService) {}
 
   @Post()
-  async create(@Req() req: Request, @Body() body: { venueId?: string }) {
-    const venueId = body.venueId?.trim()
-    if (!venueId) throw new BadRequestException('venueId required')
+  async create(@Req() req: Request, @Body() body: { offerClaimId?: string }) {
+    const offerClaimId = body.offerClaimId?.trim()
+    if (!offerClaimId) {
+      throw new BadRequestException(
+        'offerClaimId required — claim a published offer first, then activate',
+      )
+    }
     const auth = req.auth as AuthContext
-    return this.orders.create(auth, venueId)
+    return this.orders.createFromOfferClaim(auth, offerClaimId)
   }
 
   @Get('/:orderSessionId')

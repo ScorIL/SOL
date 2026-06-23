@@ -10,6 +10,7 @@
     "mint:jwt": "node ../../node_modules/tsx/dist/cli.mjs src/scripts/mint-jwt.ts",
     "cms:grant": "node ../../node_modules/tsx/dist/cli.mjs src/scripts/grant-cms-access.ts",
     "cms:dev-token": "node ../../node_modules/tsx/dist/cli.mjs src/scripts/cms-dev-token.ts",
+    "seed:dev": "node ../../node_modules/tsx/dist/cli.mjs src/scripts/seed-dev-fixture.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",

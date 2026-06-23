@@ -5,4 +5,5 @@ export * from './money/money.js'
 export * from './time/timezone.js'
 export * from './data-scope.js'
 export * from './admin/index.js'
+export * from './order/order-deeplink.js'
 

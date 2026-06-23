@@ -10,7 +10,10 @@ import type { AuthContext } from '../src/nest/authz/authz.types'
 import { PostgresAuthorizationService } from '../src/nest/authz/postgres-authorization.service'
 import { DomainTxService } from '../src/nest/domain/domain-tx.service'
 import { DataScopePolicyService } from '../src/nest/features/data-scope-policy.service'
+import { LedgerService } from '../src/ledger/ledger.service'
+import { createLedgerAuditWriter } from '../src/nest/audit/ledger-audit.adapter'
 import { OrderSessionService } from '../src/nest/order-session/order-session.service'
+import { testLedgerService } from './test-ledger'
 import { runWithRequestContext } from '../src/nest/request-context.store'
 
 const env = loadEnv({
@@ -26,6 +29,7 @@ function authCtx(userId: string, role: AuthContext['role'] = 'customer'): AuthCo
 describe('order session service', () => {
   const pool = createPgPool(env)
   const audit = new AuditService(pool)
+  const ledger = testLedgerService(pool)
   const authz = new PostgresAuthorizationService(pool, new DataScopePolicyService())
   const orders = new OrderSessionService(
     pool,
@@ -33,6 +37,7 @@ describe('order session service', () => {
     audit,
     authz,
     new DataScopePolicyService(),
+    ledger,
   )
 
   beforeAll(async () => {
@@ -42,7 +47,7 @@ describe('order session service', () => {
   beforeEach(async () => {
     await pool.query(`
       TRUNCATE entity_audit_link, entity_audit_event, event_outbox,
-        offer, venue_staff_assignment, order_session, venue, app_user
+        offer_tier_rule, offer_claim, offer, venue_staff_assignment, order_session, venue, app_user, wallet_ledger
       RESTART IDENTITY CASCADE
     `)
   })
@@ -77,6 +82,25 @@ describe('order session service', () => {
       [staff, venueId],
     )
 
+    const offerId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO offer(venue_id, title, status) VALUES ($1,'Demo','published') RETURNING id`,
+        [venueId],
+      )
+    ).rows[0]!.id
+    await pool.query(
+      `INSERT INTO offer_tier_rule(offer_id, customer_tier, max_claims, compensation_minor)
+       VALUES ($1, 0, 10, 100)`,
+      [offerId],
+    )
+    const claimId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO offer_claim(offer_id, customer_user_id, status, customer_tier, compensation_minor, currency)
+         VALUES ($1,$2,'claimed',0,100,'RUB') RETURNING id`,
+        [offerId, customer],
+      )
+    ).rows[0]!.id
+
     const created = await runWithRequestContext(
       {
         traceId: 'order-create-1',
@@ -84,7 +108,7 @@ describe('order session service', () => {
         auth: { userId: customer, role: 'customer' },
         caller: null,
       },
-      () => orders.create(authCtx(customer, 'customer'), venueId),
+      () => orders.createFromOfferClaim(authCtx(customer, 'customer'), claimId),
     )
     expect(created.status).toBe('created')
 
@@ -94,7 +118,7 @@ describe('order session service', () => {
       limit: 5,
       offset: 0,
     })
-    expect(events[0]?.action).toBe(AuditAction.OrderSessionCreated)
+    expect(events.some((e) => e.action === AuditAction.OrderSessionCreated)).toBe(true)
 
     const outbox = await pool.query<{ type: string }>(
       `SELECT type FROM event_outbox WHERE payload->>'orderSessionId' = $1`,
@@ -112,6 +136,14 @@ describe('order session service', () => {
       () => orders.confirm(authCtx(staff, 'venue_staff'), created.id),
     )
     expect(confirmed.status).toBe('confirmed')
+
+    const ledgerRow = await pool.query<{ amount_minor: number }>(
+      `SELECT amount_minor FROM wallet_ledger
+       WHERE user_id = $1 AND order_session_id = $2 AND type = 'bonus_credit'`,
+      [customer, created.id],
+    )
+    expect(ledgerRow.rows[0]?.amount_minor).toBe(100)
+    expect(confirmed.paid_by_bonus_minor).toBe(100)
   })
 
   it('rejects confirm from customer', async () => {
@@ -132,7 +164,25 @@ describe('order session service', () => {
       )
     ).rows[0]!.id
 
-    const created = await orders.create(authCtx(customer, 'customer'), venueId)
+    const offerId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO offer(venue_id, title, status) VALUES ($1,'Demo','published') RETURNING id`,
+        [venueId],
+      )
+    ).rows[0]!.id
+    await pool.query(
+      `INSERT INTO offer_tier_rule(offer_id, customer_tier, max_claims, compensation_minor)
+       VALUES ($1, 0, 10, 100)`,
+      [offerId],
+    )
+    const claimId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO offer_claim(offer_id, customer_user_id, status, customer_tier, compensation_minor, currency)
+         VALUES ($1,$2,'claimed',0,100,'RUB') RETURNING id`,
+        [offerId, customer],
+      )
+    ).rows[0]!.id
+    const created = await orders.createFromOfferClaim(authCtx(customer, 'customer'), claimId)
 
     await expect(orders.confirm(authCtx(customer, 'customer'), created.id)).rejects.toThrow(
       /Venue staff required/,

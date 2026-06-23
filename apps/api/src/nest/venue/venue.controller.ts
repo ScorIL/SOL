@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../authn/jwt-http.guard'
 import type { AuthContext } from '../authz/authz.types'
 import { AuthorizationService } from '../authz/authorization.service'
 import { VenueAccessGuard } from '../authz/authz-http.guards'
+import { listTierRulesWithUsage } from '../offer/offer-tier.repository'
 import { parseLimitOffset } from '../pagination'
 
 @Controller('/venues')
@@ -83,7 +84,13 @@ export class VenueController {
           o.id,
           o.venue_id,
           o.title,
+          o.description,
           o.status,
+          o.min_customer_tier,
+          o.budget_cap_minor,
+          o.budget_total_minor,
+          o.budget_committed_minor,
+          o.max_total_claims,
           o.data_scope,
           o.created_at,
           o.updated_at
@@ -99,7 +106,22 @@ export class VenueController {
       [venueId.trim(), visible, limit, offset, status],
     )
 
-    return res.rows
+    const rows = await Promise.all(
+      res.rows.map(async (o) => {
+        const tier_rules = await listTierRulesWithUsage(this.pool, o.id)
+        const totalRes = await this.pool.query<{ n: string }>(
+          `SELECT COUNT(*)::text AS n FROM offer_claim
+           WHERE offer_id = $1 AND status IN ('claimed', 'activated')`,
+          [o.id],
+        )
+        return {
+          ...o,
+          tier_rules,
+          total_claims_used: Number(totalRes.rows[0]?.n ?? 0),
+        }
+      }),
+    )
+    return rows
   }
 
   @Get(':venueId')

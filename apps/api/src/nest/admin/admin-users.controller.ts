@@ -4,6 +4,8 @@ import type { AuthContext } from '../authz/authz.types'
 import { JwtAuthGuard } from '../authn/jwt-http.guard'
 import { DataScopePolicyService } from '../features/data-scope-policy.service'
 import { parseLimitOffset } from '../pagination'
+import { JwtMintService } from '../authn/jwt-mint.service'
+import type { UserRole } from '../authz/authz.types'
 import { AdminDataService } from './admin-data.service'
 import { AdminPolicy } from './admin-policy.decorator'
 import { AdminPolicyGuard } from './admin-policy.guard'
@@ -14,6 +16,7 @@ export class AdminUsersController {
   constructor(
     @Inject(DataScopePolicyService) private readonly dataScopePolicy: DataScopePolicyService,
     @Inject(AdminDataService) private readonly data: AdminDataService,
+    @Inject(JwtMintService) private readonly jwtMint: JwtMintService,
   ) {}
 
   @Get()
@@ -50,6 +53,26 @@ export class AdminUsersController {
     }
     if (!['real', 'qa', 'dev'].includes(dataScope)) throw new BadRequestException('invalid dataScope')
     return this.data.createUser({ role, locale, currency, dataScope })
+  }
+
+  @Post(':id/mint-jwt')
+  @AdminPolicy('canAdminMintJwt')
+  async mintJwt(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { role?: string; dataScope?: string },
+  ) {
+    const auth = req.auth as AuthContext
+    const user = await this.data.getUser(id, this.dataScopePolicy.visibleRowScopes(auth))
+    const role = (body.role?.trim() ?? user.role) as UserRole
+    if (!['customer', 'venue_owner', 'venue_staff', 'moderator'].includes(role)) {
+      throw new BadRequestException('invalid role')
+    }
+    const dataScope = (body.dataScope?.trim() ?? user.dataScope) as 'real' | 'qa' | 'dev'
+    if (!['real', 'qa', 'dev'].includes(dataScope)) {
+      throw new BadRequestException('invalid dataScope')
+    }
+    return this.jwtMint.mint({ userId: id, role, dataScope })
   }
 
   @Get(':id')

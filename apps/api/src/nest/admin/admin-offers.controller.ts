@@ -4,6 +4,7 @@ import type { AuthContext } from '../authz/authz.types'
 import { JwtAuthGuard } from '../authn/jwt-http.guard'
 import { DataScopePolicyService } from '../features/data-scope-policy.service'
 import { parseLimitOffset } from '../pagination'
+import { parseOptionalOfferLimit, parseTierRules } from '../offer/offer-tier-rules'
 import { AdminDataService } from './admin-data.service'
 import { AdminPolicy } from './admin-policy.decorator'
 import { AdminPolicyGuard } from './admin-policy.guard'
@@ -40,13 +41,44 @@ export class AdminOffersController {
 
   @Post()
   @AdminPolicy('canAdminWriteOffers')
-  async create(@Body() body: { venueId?: string; title?: string; dataScope?: string }) {
+  async create(
+    @Body()
+    body: {
+      venueId?: string
+      title?: string
+      dataScope?: string
+      description?: string
+      budgetTotalMinor?: number | null
+      maxTotalClaims?: number | null
+      tierRules?: unknown
+    },
+  ) {
     const venueId = body.venueId?.trim()
     const title = body.title?.trim()
     const dataScope = body.dataScope?.trim() ?? 'real'
     if (!venueId || !title) throw new BadRequestException('venueId and title required')
     if (!['real', 'qa', 'dev'].includes(dataScope)) throw new BadRequestException('invalid dataScope')
-    return this.data.createOffer({ venueId, title, dataScope })
+    let tierRules
+    try {
+      tierRules = parseTierRules(body.tierRules)
+    } catch (e: unknown) {
+      throw new BadRequestException(e instanceof Error ? e.message : 'invalid tierRules')
+    }
+    let maxTotalClaims: number | null | undefined
+    try {
+      maxTotalClaims = parseOptionalOfferLimit(body.maxTotalClaims, 'maxTotalClaims')
+    } catch (e: unknown) {
+      throw new BadRequestException(e instanceof Error ? e.message : 'invalid maxTotalClaims')
+    }
+    return this.data.createOffer({
+      venueId,
+      title,
+      dataScope,
+      description: body.description,
+      budgetTotalMinor: body.budgetTotalMinor,
+      maxTotalClaims: maxTotalClaims ?? null,
+      tierRules,
+    })
   }
 
   @Get(':id')

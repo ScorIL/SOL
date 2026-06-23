@@ -18,6 +18,7 @@ const GRANT_SET = new Set<string>([
   'dashboard:widget:outbox_pending',
   'dashboard:widget:feature_flags_enabled',
   'cms:access:manage',
+  'jwt:mint',
 ])
 
 export function isCmsGrantKey(v: string): v is CmsGrantKey {

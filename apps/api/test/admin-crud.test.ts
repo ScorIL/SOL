@@ -86,6 +86,7 @@ describe('CMS authz (AuthorizationService option A)', () => {
     await grantCmsRole(pool, u, 'support')
 
     expect(await authz.canAdminWriteUsers(authCtx(u))).toBe(true)
+    expect(await authz.canAdminMintJwt(authCtx(u))).toBe(true)
     expect(await authz.canAdminPublishOffer(authCtx(u))).toBe(false)
   })
 
@@ -98,6 +99,7 @@ describe('CMS authz (AuthorizationService option A)', () => {
     await grantCmsRole(pool, u, 'dev_admin')
 
     expect(await authz.canManageCmsAccess(authCtx(u, 'moderator'))).toBe(true)
+    expect(await authz.canAdminMintJwt(authCtx(u, 'moderator'))).toBe(true)
     expect(await authz.canViewDashboardWidget(authCtx(u, 'moderator'), 'outbox_pending')).toBe(true)
   })
 
@@ -131,6 +133,7 @@ describe('CMS authz (AuthorizationService option A)', () => {
     expect(caps.users.list).toBe(true)
     expect(caps.users.write).toBe(false)
     expect(caps.audit.read).toBe(true)
+    expect(caps.jwtMint).toBe(false)
     expect(caps.cmsAccessManage).toBe(false)
     expect(caps.allowedWidgetIds).toContain('users_total')
     expect(caps.allowedWidgetIds).not.toContain('outbox_pending')

@@ -57,6 +57,7 @@ export class LedgerService {
     currency: string
     amountMinor: number
     idempotencyKey: string
+    orderSessionId?: string | null
     auditContext?: LedgerAuditContext
   }): Promise<{ ledger: LedgerEntry; outbox: OutboxEvent }> {
     return withTx(this.pool, (client) => this.creditBonusInTx(client, params))
@@ -73,10 +74,11 @@ export class LedgerService {
       currency: string
       amountMinor: number
       idempotencyKey: string
+      orderSessionId?: string | null
       auditContext?: LedgerAuditContext
     },
   ): Promise<{ ledger: LedgerEntry; outbox: OutboxEvent }> {
-    const { userId, currency, amountMinor, idempotencyKey, auditContext } = params
+    const { userId, currency, amountMinor, idempotencyKey, orderSessionId, auditContext } = params
 
     if (!Number.isInteger(amountMinor)) throw new Error('amountMinor must be integer')
     if (!idempotencyKey) throw new Error('idempotencyKey is required')
@@ -85,12 +87,12 @@ export class LedgerService {
 
     const ledgerRes = await client.query<LedgerEntry>(
       `
-        INSERT INTO wallet_ledger(user_id, type, currency, amount_minor, idempotency_key)
-        VALUES ($1, 'bonus_credit', $2, $3, $4)
+        INSERT INTO wallet_ledger(user_id, type, currency, amount_minor, order_session_id, idempotency_key)
+        VALUES ($1, 'bonus_credit', $2, $3, $4, $5)
         ON CONFLICT (user_id, idempotency_key) DO NOTHING
         RETURNING *
       `,
-      [userId, currency, amountMinor, idempotencyKey],
+      [userId, currency, amountMinor, orderSessionId ?? null, idempotencyKey],
     )
 
     const isNewLedger = ledgerRes.rows.length > 0
