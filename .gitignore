@@ -15,6 +15,7 @@ dist/
 build/
 .turbo/
 .next/
+*.tsbuildinfo
 
 # expo
 .expo/
